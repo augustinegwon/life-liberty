@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>내 집까지 — MVP</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#1d1b26;color:#eee8da;font:15px/1.7 'Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all}
+main{max-width:480px;margin:0 auto;padding:0 14px 48px}canvas{width:100%;aspect-ratio:2/1;image-rendering:pixelated;display:block}
+#hud{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0;font-size:11px;color:#a49cae}#hud b{display:block;font-size:14px;color:#eee8da}.bar{width:100%;height:7px;background:#000}.bar i{display:block;height:100%;background:#7fc8a9}
+h1{color:#f0b450;margin:14px 0 4px}h2{margin:2px 0 8px;font-size:19px;color:#f0b450}h3{font-size:14px;margin:16px 0 4px}.when{color:#a49cae;font-size:12px;margin-top:10px}
+button{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:#2a2737;border:2px solid #000;padding:10px 12px;margin:8px 0;cursor:pointer}button:hover{border-color:#f0b450}button.main{border-color:#7fc8a9}button small{display:block;color:#a49cae}
+.seg{display:flex;gap:4px}.seg button{margin:2px 0;padding:6px;font-size:12px;text-align:center}.seg button.on{background:#f0b450;color:#1d1b26}
+.plan{border-top:1px solid #443f55;margin-top:18px}.card{background:#2a2737;border-left:3px solid #7fc8a9;padding:8px 12px;margin:10px 0}.dim{color:#a49cae;font-size:13px}
+.src{font-size:11px;color:#a49cae;margin:6px 0}.src a{color:#8fb8d8}table{width:100%;border-collapse:collapse;font-size:13px}td{border-bottom:1px solid #35314a;padding:4px 0}td:last-child{text-align:right;white-space:nowrap}tr.hi td{color:#f0b450}
+label{display:block;font-size:13px;margin:6px 0}input,select{width:100%;font:inherit;padding:6px;background:#2a2737;color:#eee8da;border:2px solid #000}
+</style></head><body><main><canvas id="cv" width="160" height="80"></canvas><div id="hud"></div><div id="p"></div></main>
+<script>// 160x80 도트 장면
+var SKY={home:['#f3d9a4','#e9b77a'],school:['#bfe3f2','#d9eef5'],city:['#9ec9e8','#d8e6ee'],night:['#1b2147','#3a3f6b'],
+  square:['#f2c38b','#f7dfb4'],farm:['#a8d8f0','#e6f3da'],war:['#5a3b3b','#c0643c'],factory:['#a9a9b0','#cfc7bd'],
+  office:['#cfd8dc','#e8ecee'],hospital:['#e4f1ef','#f7fbfa'],market:['#f4cf9a','#f9e6c2'],street:['#b7d3e6','#e2e9ec'],sea:['#7fa9c4','#bcd4df']};
+function drawScene(cv,name,g,tick,month){
+  var x=cv.getContext('2d'); function R(a,b,w,h,c){x.fillStyle=c;x.fillRect(a|0,b|0,w|0,h|0);}
+  var sky=SKY[name]||SKY.street; R(0,0,160,40,sky[0]); R(0,40,160,22,sky[1]); R(0,62,160,18,name==='sea'?'#2f5d7c':name==='farm'?'#7a9a45':'#8d7b63');
+  var y=g?g.birth+g.age:1920, i, modern=y>=1975;
+  if(name==='night'){ for(i=0;i<30;i++) R((i*37)%160,(i*23)%36,1,1,'#fff'); R(128,8,8,8,'#f6efc4'); }
+  else if(name!=='war'){ R(130,8,9,9,'#fff2b0'); var cx=(tick||0)%200-30; R(cx,12,18,4,'#fff'); R(cx+4,9,9,3,'#fff'); }
+  function hut(px){ R(px,44,34,18,'#c9a877'); R(px-4,38,42,7,'#b98f3e'); R(px,34,34,4,'#cfa44c'); R(px+12,50,9,12,'#6b4a2b'); R(px+25,48,6,6,'#f3e3b0'); }
+  function house(px){ R(px,42,32,20,'#e8e2d2'); R(px-3,36,38,6,'#a4473c'); R(px+3,32,26,4,'#a4473c'); R(px+6,48,7,7,'#7fb2d6'); R(px+19,50,8,12,'#6b4a2b'); }
+  function tower(px,h,c){ R(px,62-h,20,h,c); for(var a=66-h;a<58;a+=6) for(var b=px+3;b<px+17;b+=5) R(b,a,3,3,(a+b)%3?'#ffe9a0':'#6f8798'); }
+  function tiled(px){ R(px,44,34,18,'#d9cbb0'); R(px-4,37,42,8,'#45505e'); R(px,33,34,4,'#566272'); R(px+12,50,9,12,'#6b4a2b'); R(px+24,48,7,7,'#ffe9a0'); }
+  function dwelling(px){ var rich=g&&g.w>=65; if(g&&g.country==='US'){ house(px); if(rich){ R(px+3,22,26,10,'#e8e2d2'); R(px,19,32,4,'#a4473c'); R(px+8,24,6,6,'#7fb2d6'); } }
+    else if(modern&&g.country!=='KP') tower(px,rich?46:28,rich?'#dfe3e8':'#b9bcc0'); else if(rich) tiled(px); else hut(px); }
+  if(name==='home'){ dwelling(14); dwelling(112); }
+  if(name==='school'){ R(30,30,100,32,'#d8c6a0'); R(26,26,108,5,'#7b5a46'); for(i=38;i<122;i+=14) R(i,38,8,9,'#8fc0e0'); R(74,48,12,14,'#6b4a2b'); if(!g||g.country==='US'){ R(10,20,1,42,'#555'); for(i=0;i<4;i++) R(11,20+i*2,14,1,'#c33'); for(i=0;i<3;i++) R(11,21+i*2,14,1,'#fff'); R(11,20,6,4,'#2a4a8a'); }
+    else if(g.country==='KR'&&y>=1945){ R(10,20,1,42,'#555'); R(11,20,14,9,'#fff'); R(16,22,4,2,'#c33'); R(16,24,4,2,'#2a4a8a'); R(12,21,2,2,'#222'); R(22,21,2,2,'#222'); R(12,26,2,2,'#222'); R(22,26,2,2,'#222'); } }
+  if(name==='city'){ tower(4,38,'#7d8a99'); tower(26,50,'#98a3ad'); tower(114,44,'#8b96a6'); tower(136,30,'#a7a0a0'); }
+  if(name==='street'||name==='market'){ dwelling(6); if(modern||g&&g.country==='US') tower(124,name==='market'?20:34,'#b0a79a'); else hut(122);
+    if(name==='market') for(i=0;i<3;i++){ R(48+i*24,44,20,4,i%2?'#2f7a8c':'#b8433a'); R(50+i*24,48,1,14,'#654'); R(65+i*24,48,1,14,'#654'); R(50+i*24,54,16,4,'#9a6b3f'); R(52+i*24,51,3,3,'#e8a13a'); R(58+i*24,51,3,3,'#7aa83a'); } }
+  if(name==='square'){ R(56,26,48,36,'#d9d2c4'); R(52,22,56,5,'#9c9488'); for(i=60;i<100;i+=9) R(i,30,3,30,'#f1ece0');
+    for(i=0;i<26;i++){ var p=(i*13)%160; R(p,58+(i%3)*3,4,4,'#3b3540'); R(p,62+(i%3)*3,4,8,['#544','#455','#665'][i%3]); if(i%4===0){R(p+5,46+(i%3)*3,1,14,'#543'); R(p+6,46+(i%3)*3,8,5,'#fff');} } }
+  if(name==='farm'){ dwelling(116); for(i=0;i<160;i+=8) for(var j=64;j<80;j+=6) R(i+(j%4),j,3,3,'#d9c14f'); R(14,40,4,22,'#6b4a2b'); R(6,28,20,16,'#4f7f3a'); }
+  if(name==='war'){ R(8,44,18,18,'#3a2d2d'); R(12,38,6,6,'#3a2d2d'); R(120,36,24,26,'#2f2626'); for(i=0;i<10;i++) R(14+(i*3)%12,30-i*3,6+i%3,4,'#6a5b58');
+    var f=(tick||0)%8<4; R(132,28,7,9,f?'#ff8a2a':'#ffd23f'); R(20,34,5,8,f?'#ffd23f':'#ff8a2a'); }
+  if(name==='factory'){ R(20,36,70,26,'#9a6b55'); for(i=20;i<90;i+=14) R(i,30,8,6,'#9a6b55'); R(100,16,9,46,'#7a5a50'); R(118,24,9,38,'#7a5a50'); for(i=0;i<5;i++){ R(101+i*4,11-i*2+((tick||0)%6<3?1:0),7,4,'#ddd'); } for(i=28;i<86;i+=12) R(i,44,6,8,'#ffe9a0'); }
+  if(name==='office'){ R(0,0,160,62,'#d7dde0'); R(20,12,34,24,'#9fc7e0'); R(36,12,2,24,'#fff'); R(96,44,48,4,'#8a6440'); R(100,48,3,14,'#8a6440'); R(137,48,3,14,'#8a6440');
+    if(y>=1985){R(110,32,18,12,'#333'); R(112,34,14,8,'#6fd3c0');} else {R(108,38,14,6,'#eee'); R(126,36,8,8,'#c9b58a');} }
+  if(name==='hospital'){ R(0,0,160,62,'#e9f2f0'); R(20,46,60,8,'#fff'); R(20,42,10,6,'#cfe'); R(22,54,3,8,'#888'); R(76,54,3,8,'#888'); R(28,48,46,6,'#8fc7b8'); R(124,14,16,16,'#fff'); R(130,16,4,12,'#d44'); R(126,20,12,4,'#d44'); }
+  if(name==='sea'){ for(i=0;i<20;i++) R((i*29+(tick||0))%160,64+(i*7)%15,8,1,'#8fb6cc'); R(100,50,36,10,'#e5e5e5'); R(112,42,12,8,'#c55'); }
+  var walk=72;
+  if(month!=null){ // 흐르는 시간: 계절과 걸음
+    var season=[0,0,1,1,1,2,2,2,3,3,3,0][month], t=tick||0;
+    if(name!=='hospital'&&name!=='office'&&name!=='war') for(i=0;i<18;i++){
+      var sx=(i*41+(season===2?0:Math.sin((t+i*7)/6)*4))%160, sy=(i*17+t*(season===2?5:1.5))%76;
+      if(season===0) R(sx,sy,2,2,'#fff'); else if(season===1) R(sx,sy,2,1,'#f7a8c0'); else if(season===2){ if(month!==5) R(sx,sy,1,4,'#cfe6ff'); } else R(sx,sy,2,2,'#d9822b'); }
+    var k=(t*1.2)%128; walk=40+(k<64?k:128-k);
+    R(0,0,160*(month+1)/12,1,'#f0b450');
+  }
+  if(g){ var t2=g.goal?(g.tier||0):0, j;
+    // 꿈에서 이룬 것들
+    if(g.goal==='shop'&&t2){ var sx=4; R(sx,62-8-t2*4,14+t2*5,8+t2*4,'#9a6b3f'); R(sx-2,62-11-t2*4,18+t2*5,4,'#c0433a'); for(j=0;j<t2+1;j++) R(sx+3+j*6,58,3,3,['#e8a13a','#7aa83a','#d9d9d9','#7fb2d6','#f0b450'][j]); }
+    if(g.goal==='scholar') for(j=0;j<t2*3;j++) R(8+(j%2),76-j*3,14,3,['#b8433a','#2f7a8c','#c9a14a'][j%3]);
+    if(g.goal==='voice'&&t2){ R(8,52,1,24,'#543'); R(9,52,14,9,'#fff'); R(11,55,10,1,'#c33'); R(11,58,7,1,'#333'); for(j=0;j<(t2-1)*3;j++){ R(26+j*5,70,3,3,'#3b3540'); R(26+j*5,73,3,6,['#544','#455','#665'][j%3]); } }
+    var fam=(g.goal==='family'?t2:0), pair=fam>=2||g.flags.family, kids=fam>=3?(fam>=4?3:2):(g.flags.family&&g.age>=30&&g.age<70?1:0);
+    if(fam===1){ drawPerson(R,126,77,{age:g.age,sex:g.sex,country:g.country,birth:g.birth,npc:'#7a9a55'},tick); }
+    if(pair) drawPerson(R,126,77,{age:g.age,sex:g.sex==='f'?'m':'f',country:g.country,birth:g.birth,npc:'#5f7d5f'},tick);
+    for(j=0;j<kids;j++) drawPerson(R,140+j*7,79,{age:7,sex:j%2?'m':'f',country:g.country,birth:g.birth,npc:['#e8a13a','#7fb2d6','#c77dbb'][j]},tick);
+    drawPerson(R,walk,name==='sea'?50:62,g,tick); }
+}
+function drawPerson(R,px,foot,g,tick){
+  var a=g.age, f=g.sex==='f', b=((tick||0)%10<5)?0:1;
+  var skin='#f1c9a0', hair=a>=62?'#d9d9d9':'#2d2320';
+  var cloth=g.npc?g.npc:g.country==='KP'?'#4b5a4a':(g.birth+a<1950&&g.country==='KR')?'#f4f1e8':(f?'#b8506a':'#3f6ea8');
+  if(a<=2){ R(px,foot-9,14,9,'#f3e6d0'); R(px+3,foot-15+b,8,7,skin); R(px+4,foot-15+b,6,2,hair); R(px+5,foot-12+b,1,1,'#222'); R(px+8,foot-12+b,1,1,'#222'); return; }
+  var h=a<8?16:a<14?20:26, w=a<14?8:10, top=foot-h-b, stoop=a>=70?2:0;
+  R(px+1+stoop,top,w-2,8,skin); R(px+stoop,top-1,w,3,hair); if(f){R(px-1+stoop,top+1,2,8,hair); R(px+w-1+stoop,top+1,2,8,hair);}
+  R(px+3+stoop,top+4,1,1,'#222'); R(px+w-4+stoop,top+4,1,1,'#222');
+  R(px,top+8,w,h-14,cloth); R(px-2,top+9,2,7,cloth); R(px+w,top+9,2,7,cloth);
+  R(px+1,foot-6,3,6,'#39343f'); R(px+w-4,foot-6,3,6,'#39343f');
+  if(a>=72){ R(px+w+3,top+14,1,foot-top-14,'#7a5230'); R(px+w+1,top+14,3,1,'#7a5230'); }
+}
+
+// 내 집까지 — MVP. 금액 단위: 만원. SRC 는 확인한 근거, ASSUME 은 게임의 가정.
+var SRC={
+ price:['KB부동산 월간 주택 시계열(2026년 12월) 아파트 중위 매매가: 서울 13억4,167만, 수도권 6억3,833만, 전국 3억8,667만 원. 전세 중위: 6억5,167만, 3억9,833만, 2억7,500만 원. 표본조사 통계','https://kbland.kr/webview.html#/main/statistics?blank=true'],
+ wage:['최저임금위원회 결정 현황: 2027년 시급 10,700원, 월 환산 2,236,300원','https://www.minimumwage.go.kr/minWage/policy/decisionMain.do'],
+ rate:['한국은행 기준금리 추이: 2021년 5월 0.50%, 2023년 1월 3.50%, 2026년 11월 3.25%','https://www.bok.or.kr/portal/singl/baseRate/list.do?dataSeCd=01&menuNo=200643'],
+ loan:['금융위원회 FAQ(2025.10.17): 규제지역 LTV 40%, 생애최초 70% 유지, 은행 DSR 40%, 한도 15억 이하 6억·25억 이하 4억·초과 2억','https://fsc.go.kr/po020201/85466'],
+ cap:['정부 발표(2025.10.15 관계부처합동, 정책브리핑): 수도권·규제지역 스트레스 금리 하한 3%','https://www.korea.kr/news/policyNewsView.do?newsId=148950959'],
+ first:['지방세특례제한법 제36조의3: 생애최초·12억 이하 주택 취득세 200만 원까지 감면(2028년까지). 3년 안에 팔거나 세놓으면 추징','https://www.law.go.kr/%EB%B2%95%EB%A0%B9/%EC%A7%80%EB%B0%A9%EC%84%B8%ED%8A%B9%EB%A1%80%EC%A0%9C%ED%95%9C%EB%B2%95/%EC%A0%9C36%EC%A1%B0%EC%9D%983'],
+ tax:['지방세법 제11조 제1항 8호: 취득세 6억 이하 1%, 9억 초과 3%, 그 사이는 (가격×2/3억−3)%','https://www.law.go.kr/%EB%B2%95%EB%A0%B9/%EC%A7%80%EB%B0%A9%EC%84%B8%EB%B2%95/%EC%A0%9C11%EC%A1%B0'],
+ fee:['공인중개사법 시행규칙 별표 1: 주택 중개보수 상한요율과 한도액(시·도 조례 범위에서 협의)','https://www.law.go.kr/%EB%B2%95%EB%A0%B9/%EA%B3%B5%EC%9D%B8%EC%A4%91%EA%B0%9C%EC%82%AC%EB%B2%95%EC%8B%9C%ED%96%89%EA%B7%9C%EC%B9%99'],
+ lease:['주택임대차보호법 제3조·제3조의2: 인도와 전입신고 다음 날부터 대항력, 확정일자까지 갖추면 우선변제권','https://www.law.go.kr/%EB%B2%95%EB%A0%B9/%EC%A3%BC%ED%83%9D%EC%9E%84%EB%8C%80%EC%B0%A8%EB%B3%B4%ED%98%B8%EB%B2%95'],
+ raise:['주택임대차보호법 제7조: 임대료·보증금 증액 청구는 20분의 1(5%)까지, 시·도 조례로 달리 정할 수 있음','https://www.law.go.kr/%EB%B2%95%EB%A0%B9/%EC%A3%BC%ED%83%9D%EC%9E%84%EB%8C%80%EC%B0%A8%EB%B3%B4%ED%98%B8%EB%B2%95/%EC%A0%9C7%EC%A1%B0']
+};
+SRC.quint=['KB부동산 월간 주택 시계열(2026년 12월) 아파트 5분위 평균: 1분위(값이 낮은 20%) 매매가·전세가. 서울 5억7,293만·3억2,327만, 수도권 2억3,185만·1억7,358만, 전국 1억1,504만·9,086만 원','https://kbland.kr/webview.html#/main/statistics?blank=true'];
+SRC.cgt=['소득세법 제104조·제89조·제103조: 주택을 1년 안에 팔면 양도차익의 70%, 2년 안이면 60%. 1세대 1주택을 2년 이상 보유(취득 때 조정대상지역이면 2년 거주도)하면 12억 원까지 비과세. 연 250만 원 기본공제','https://www.law.go.kr/%EB%B2%95%EB%A0%B9/%EC%86%8C%EB%93%9D%EC%84%B8%EB%B2%95/%EC%A0%9C104%EC%A1%B0'];
+var REG={
+ s1:{n:'서울의 싼 아파트 (하위 20% 평균)',p:57293,j:32327,reg:true,metro:true,stress:3,area:'seoul'},
+ m1:{n:'수도권의 싼 아파트 (하위 20% 평균)',p:23185,j:17358,reg:false,metro:true,stress:3,area:'metro'},
+ n1:{n:'지방의 싼 아파트 (전국 하위 20% 평균으로 가정)',p:11504,j:9086,reg:false,metro:false,stress:0.75,area:'local'},
+ seoul:{n:'서울 (규제지역)',p:134167,j:65167,reg:true,metro:true,stress:3,area:'seoul'},
+ metro:{n:'수도권 (비규제지역이라 가정)',p:63833,j:39833,reg:false,metro:true,stress:3,area:'metro'},
+ local:{n:'지방 (전국 중위값으로 가정)',p:38667,j:27500,reg:false,metro:false,stress:0.75,area:'local'}
+};
+var GOALS=['seoul','metro','local'];
+// 목표별 사다리: 싼 집부터 목표 집까지
+var LADDER={seoul:['m1','s1','seoul'],metro:['m1','metro'],local:['n1','local']};
+var JOBS=[
+ {n:'최저임금 일자리',y:2684,m:200,d:'세전 월 224만 원(실제). 실수령 200만은 가정'},
+ {n:'중소기업 사무직',y:3600,m:260,d:'연봉·실수령은 가정'},
+ {n:'대기업 신입',y:5500,m:380,d:'연봉·실수령은 가정. 야근이 잦음'}
+];
+var SPEND={low:['아껴 쓰기',95],mid:['보통',140],high:['즐기며 쓰기',190]};
+var HOME={parents:['부모님 집',20],rent:['월세',65],jeonse:['전세',10],own:['내 집',20]};
+var INV={safe:'예금 100%',half:'예금 반 · 주식 반',risk:'주식 100%'};
+
+function acqTax(p,first){var r=p<=60000?1:p>90000?3:(p*2/30000-3);var t=Math.round(p*r/100);if(first&&p<=120000)t=Math.max(0,t-200);return t}
+// 시행규칙 별표 1: [미만 금액, 요율%, 한도액]
+var SALE=[[5000,0.6,25],[20000,0.5,80],[90000,0.4],[120000,0.5],[150000,0.6],[1e12,0.7]];
+var LEASE=[[5000,0.5,20],[10000,0.4,30],[60000,0.3],[120000,0.4],[150000,0.5],[1e12,0.6]];
+function byTable(t,p){for(var i=0;;i++)if(p<t[i][0]){var f=Math.round(p*t[i][1]/100);return t[i][2]?Math.min(f,t[i][2]):f}}
+function fee(p){return byTable(SALE,p)}
+// 월세가 있으면 보증금 + 월세×100 (합계 5천만 원 미만이면 ×70)
+function leaseFee(dep,rent){var a=dep+rent*100;if(a<5000)a=dep+rent*70;return byTable(LEASE,a)}
+// 팔 때 세금(어림): held 는 보유 연수
+function cgt(sale,buy,cost,held){var gain=sale-buy-cost;if(gain<=0)return 0;var r=held<1?0.7:held<2?0.6:0;return Math.round(Math.max(0,gain-250)*r)}
+function pay(loan,rate,years){var i=rate/1200,n=years*12;return loan<=0?0:loan*i/(1-Math.pow(1+i,-n))}
+// 살 수 있는가: 대출은 LTV · DSR · 가격구간 한도 중 가장 작은 값
+function quote(price,key,income,cash,otherPay,rate,first){
+ var r=REG[key], ltvR=first?0.7:(r.reg?0.4:0.7);
+ var ltv=price*ltvR;
+ var room=Math.max(0,income*0.4/12-otherPay), i=(rate+r.stress)/1200;
+ var dsr=room*(1-Math.pow(1+i,-360))/i;
+ var cap=(r.metro||r.reg)?(price<=150000?60000:price<=250000?40000:20000):1e9;
+ var loan=Math.floor(Math.max(0,Math.min(ltv,dsr,cap)));
+ var tax=acqTax(price,first), f=fee(price), need=price+tax+f-loan;
+ return {ltv:Math.round(ltv),ltvR:ltvR,dsr:Math.round(dsr),cap:cap,loan:loan,tax:tax,fee:f,need:Math.round(need),ok:cash>=need,month:Math.round(pay(loan,rate,30))};
+}
+// ev: a 고른 것, r 결과, f 돈/상태 변화, v 생각 점수(+자유주의 쪽, -개입 쪽)
+var EV=[
+ {age:30,t:'첫 출발',p:'통장에는 3,000만 원이 있습니다. 올해 어디서 살까요?',fact:'lease',note:'세를 얻게 되면: 이사하고 전입신고를 한 날이 아니라 그 다음 날부터 제삼자에게 내 권리를 주장할 수 있습니다. 계약할 때와 잔금 낼 때 등기부등본을 다시 확인하세요.',
+  a:[['부모님 집에 남는다','돈은 덜 나가지만 출퇴근이 왕복 세 시간입니다.',{home:'parents'}],
+     ['월세로 독립한다','보증금 1,000만 원이 묶이고 매달 65만 원이 나갑니다.',{home:'rent'}]]},
+ {age:31,t:'동료의 차',p:'동료가 할부로 새 차를 뽑았습니다. 당신도 살 수 있습니다. 할부금은 월 55만 원, 5년입니다.',note:'빚 갚는 돈은 DSR 에 들어갑니다. 차 할부는 나중에 집 대출 한도를 줄입니다.',fact:'loan',
+  a:[['산다','주말이 달라졌습니다.',{car:55}],['안 산다','버스는 여전히 붐빕니다.',{}]]},
+ {age:32,t:'대출 규제 뉴스',p:'“집값을 잡으려 대출을 더 조이겠다”는 뉴스가 나옵니다. 당신 생각은?',fact:'cap',
+  a:[['갚을 수 있는지는 빌리는 사람과 은행이 판단할 일이다','현금이 많은 사람은 규제에 덜 막힌다는 점이 이 주장의 근거 하나입니다.',{},1],
+     ['빚이 늘면 모두가 위험해지니 나라가 한도를 정해야 한다','한 사람의 부도가 은행과 남에게 번질 수 있다는 점이 이 주장의 근거입니다.',{},-1]],
+  both:'반대편의 가장 센 말 — 자유 쪽에게: “빚이 한꺼번에 무너지면 그 값을 모두가 나눠 내야 할 수 있다.” 규제 쪽에게: “대출을 막으면 현금이 있는 사람만 살 수 있게 된다.”'},
+ {age:33,t:'빚내서 투자',p:'친구가 신용대출 3,000만 원을 받아 함께 주식을 사자고 합니다.',note:'3,000만 원 빚으로 산 주식이 30% 내리면 900만 원이 사라지고 빚 3,000만 원은 그대로입니다.',
+  a:[['빌려서 산다','빚 3,000만 원과 월 상환 57만 원(5년)이 생겼습니다.',{borrow:3000}],['내 돈만 굴린다','친구는 당신을 겁쟁이라고 불렀습니다.',{}]]},
+ {age:34,t:'전세 만료를 앞둔 이웃',p:'이웃이 전셋값이 너무 올랐다고 합니다. 임대료를 올리는 폭을 법으로 더 낮게 묶자는 말이 나옵니다.',
+  a:[['값을 묶으면 내놓는 집이 줄고 새 세입자가 손해 본다','이미 사는 사람은 당장 보호받지 못합니다.',{},1],
+     ['살던 사람을 갑작스러운 인상에서 지켜야 한다','집을 구하는 다음 사람은 더 비싼 값을 만날 수 있습니다.',{},-1]],
+  both:'현행법에도 상한이 있습니다. 다툼은 “얼마나”입니다.',fact:'raise'},
+ {age:35,t:'이직 제안',p:'작은 회사에서 연봉을 25% 올려 주겠다고 합니다. 대신 회사가 1년 뒤에도 있을지 모릅니다.',
+  a:[['옮긴다','',{gamble:true}],['남는다','월급은 그대로, 잠은 잘 잡니다.',{}]]},
+ {age:36,t:'함께 살 사람',p:'결혼 이야기가 나옵니다. 상대는 연 3,600만 원(실수령 월 260만 원, 가정)을 법니다. 모은 돈은 4,000만 원입니다.',note:'부부가 되면 소득이 합쳐져 대출 여력이 커집니다. 생애최초 혜택은 두 사람 모두 집을 가진 적이 없어야 합니다.',fact:'first',
+  a:[['함께한다','집을 찾는 눈이 두 쌍이 됐습니다.',{marry:true}],['지금처럼 산다','혼자의 속도로 갑니다.',{}]]},
+ {age:37,t:'빚 탕감 공약',p:'선거에서 “무리하게 대출받은 사람의 빚을 깎아 주겠다”는 공약이 나옵니다.',
+  a:[['빌린 사람이 갚아야 한다. 아니면 아낀 사람이 바보가 된다','당장 무너지는 가정은 남습니다.',{},1],
+     ['무너지게 두면 사회가 더 큰 값을 치른다','다음에 빚내는 사람의 계산이 달라질 수 있습니다.',{},-1]]},
+ {age:38,t:'가족의 부탁',p:'형제가 가게를 열겠다며 2,000만 원을 빌려 달라고 합니다.',
+  a:[['빌려준다. 내 돈이니 내가 정한다','',{lend:2000}],['집 살 돈이라고 말하고 거절한다','명절 분위기가 서늘했습니다.',{}]]},
+ {age:39,t:'떨어지는 집값',p:'뉴스마다 집값이 떨어진다고 합니다.',note:'집값은 내리기도 합니다. 대출을 끼고 샀다면 빚은 그대로인데 집값만 줄어듭니다.',
+  a:[['값이 내리면 나라가 떠받쳐야 한다','집 없는 사람에게는 내린 값이 기회였습니다.',{},-1],['오를 때 번 사람이 내릴 때도 감당해야 한다','하우스푸어가 된 가정의 고통은 작지 않습니다.',{},1]]},
+ {age:40,t:'집은 어떻게 늘어날까',p:'동네 재개발을 두고 다툽니다. 당신은?',
+  a:[['짓게 풀어야 공급이 늘어 값이 잡힌다','원래 살던 세입자는 밀려날 수 있습니다.',{},1],['개발 이익은 환수하고 속도를 조절해야 한다','짓는 집이 줄거나 늦어질 수 있습니다.',{},-1]]},
+ {age:41,t:'금리',p:'대출 금리가 크게 움직였습니다.',fact:'rate',note:'3억 원을 30년 빌릴 때 월 상환액은 연 3%면 약 126만, 6%면 약 180만 원입니다.',
+  a:[['확인했다','빌린 뒤의 금리도 내 몫입니다.',{}]]},
+ {age:42,t:'최저임금',p:'편의점을 하는 친구가 인건비를 걱정합니다. 알바를 하는 조카는 시급이 더 올라야 한다고 합니다.',fact:'wage',
+  a:[['임금은 일하는 사람과 주는 사람이 정할수록 일자리가 늘어난다','협상력이 약한 사람은 불리할 수 있습니다.',{},1],['나라가 바닥을 정해 올려야 한다','일자리나 근무시간이 줄 수 있습니다.',{},-1]]}
+];
+
+var G,tick=0,bg='home';
+var $=function(i){return document.getElementById(i)};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function btn(x,fn,c){var b=el('button',c,x);b.onclick=fn;return b}
+function won(v){var s=v<0?'-':'';v=Math.round(Math.abs(v));var e=Math.floor(v/10000),m=v%10000;return s+(e?e+'억'+(m?' '+m.toLocaleString()+'만':''):m.toLocaleString()+'만')+' 원'}
+function clear(){var p=$('p');p.innerHTML='';window.scrollTo(0,0);return p}
+function src(k){var d=el('div','src');d.appendChild(el('span',null,'근거 · '));var a=el('a',null,SRC[k][0]);a.href=SRC[k][1];a.target='_blank';a.rel='noopener';d.appendChild(a);return d}
+function pick(a){return a[Math.floor(Math.random()*a.length)]}
+function income(){return G.job.y+(G.married?3600:0)}
+function takeHome(){return G.job.m+(G.married?260:0)}
+function debtPay(){return (G.carLeft>0?55:0)+(G.debtLeft>0?57:0)}
+function cashAll(){return G.cash+G.deposit}
+function hud(){var h=$('hud');h.innerHTML='';if(!G){return}
+ var price=G.price[G.reg],o=G.own,t=deal(G.reg);
+ [['나이',G.age+'세'],[o?'현금':'모은 돈(보증금 포함)',won(cashAll())]].concat(o?[['내 집값 − 빚',won(G.price[o.k]-o.loan)]]:[],[['목표 집값',won(price)]]).forEach(function(x){var d=el('div');d.appendChild(el('span',null,x[0]));d.appendChild(el('b',null,x[1]));h.appendChild(d)});
+ var q=t.q,bar=el('div','bar');var f=el('i');f.style.width=Math.max(2,Math.min(100,t.have/q.need*100))+'%';bar.appendChild(f);h.appendChild(bar);
+ h.appendChild(el('small',null,(o?'지금 집을 팔아 보태면 '+won(t.have)+'. ':'')+'목표 집은 내 돈 '+won(q.need)+'이 필요합니다 (지금 조건 기준)'))}
+setInterval(function(){tick++;var g={birth:1997,age:G?G.age:30,sex:'m',country:'KR',flags:{},w:G&&G.own?70:40};drawScene($('cv'),bg,g,tick,(tick/8|0)%12+1)},220);
+
+function title(){G=null;bg='street';hud();var p=clear();
+ p.appendChild(el('h1',null,'내 집까지'));
+ p.appendChild(el('p',null,'서른 살, 통장에 3,000만 원. 마흔셋이 되기 전에 내 집을 살 수 있을까요? 처음부터 원하는 집을 못 사면, 싼 집부터 사서 갈아탈 수 있습니다.'));
+ p.appendChild(el('p','dim','대출·세금·중개보수·임대차·금리·최저임금은 2026년 12월에 원문으로 확인했습니다. 집값은 KB 2026년 12월 원표의 값입니다. 앞으로의 집값·금리·수익률은 아무도 몰라서 게임이 지어낸 가정입니다. 투자 권유가 아닙니다.'));
+ p.appendChild(btn('시작하기',setup,'main'));p.appendChild(btn('내 실제 숫자로 계산해 보기',mine))}
+function setup(){var p=clear(),job=null;p.appendChild(el('h2',null,'무슨 일을 하나요?'));
+ JOBS.forEach(function(j){var b=btn(j.n+' · 연 '+won(j.y),function(){job=j;regions()});b.appendChild(el('small',null,j.d));p.appendChild(b)});p.appendChild(src('wage'));
+ function regions(){var p=clear();p.appendChild(el('h2',null,'어디에 집을 갖고 싶나요?'));
+  GOALS.forEach(function(k){p.appendChild(btn(REG[k].n+' · '+won(REG[k].p),function(){start(job,k)}))});p.appendChild(el('p','dim','비싸도 괜찮습니다. 살면서 싼 집부터 사서 옮겨 갈 수 있습니다.'));p.appendChild(src('price'))}}
+function start(job,reg){G={job:job,reg:reg,age:30,cash:3000,deposit:0,home:'parents',spend:'mid',inv:'safe',rate:4.5,price:{},jeonse:{},i:0,v:[],log:[],carLeft:0,debtLeft:0,debt:0,married:false,bought:null,own:null,everOwned:false,trail:[],lent:0,first:{}};
+ for(var k in REG){G.price[k]=REG[k].p;G.jeonse[k]=REG[k].j}event()}
+function event(){var e=EV[G.i];bg=['home','market','street','square'][G.i%4];hud();var p=clear();
+ p.appendChild(el('div','when',e.age+'세'));p.appendChild(el('h2',null,e.t));p.appendChild(el('p',null,e.p));
+ e.a.forEach(function(o){p.appendChild(btn(o[0],function(){result(e,o)}))})}
+function setHome(h){if(G.own)return false;if(h===G.home)return true;
+ var back=cashAll(),dep=h==='rent'?1000:h==='jeonse'?G.jeonse[G.reg]:0,f=h==='parents'?0:leaseFee(dep,h==='rent'?65:0);
+ if(back<dep+f)return false;G.deposit=dep;G.cash=back-dep-f;G.home=h;return true}
+function result(e,o){var f=o[2],txt=o[1];
+ if(f.home)setHome(f.home);
+ if(f.car){G.carLeft=5}
+ if(f.borrow){G.cash+=f.borrow;G.debtLeft=5;G.debt=f.borrow}
+ if(f.gamble){if(Math.random()<0.6){G.job={n:G.job.n,y:Math.round(G.job.y*1.25),m:Math.round(G.job.m*1.22),d:''};txt='회사가 컸습니다. 연봉 '+won(G.job.y)+'.'}else{G.cash=Math.max(0,G.cash-takeHome()*5);txt='회사가 문을 닫았습니다. 다시 자리를 잡는 데 다섯 달이 걸렸습니다.'}}
+ if(f.marry){G.married=true;G.cash+=4000}
+ if(f.lend){if(G.cash<f.lend){txt='마음은 있었지만 빌려줄 돈이 없었습니다.'}else{G.cash-=f.lend;G.lent=f.lend;txt='형제는 꼭 갚겠다고 했습니다.'}}
+ if(o[3])G.v.push([e.t,o[0],o[3]]);
+ G.log.push(e.age+'세 '+e.t+' — '+o[0]);hud();var p=clear();
+ p.appendChild(el('div','when',e.age+'세 · '+o[0]));p.appendChild(el('p',null,txt));
+ if(e.both)p.appendChild(el('p','dim',e.both));
+ if(e.note){p.appendChild(el('div','card',e.note))}
+ if(e.fact)p.appendChild(src(e.fact));
+ plan(p)}
+function seg(p,label,opts,cur,set){p.appendChild(el('div','when',label));var row=el('div','seg');
+ Object.keys(opts).forEach(function(k){var b=btn(Array.isArray(opts[k])?opts[k][0]:opts[k],function(){if(set(k)===false){b.textContent='보증금 부족';return}Array.prototype.forEach.call(row.children,function(c){c.className=''});b.className='on';preview();hud()});b.className=cur===k?'on':'';row.appendChild(b)});p.appendChild(row)}
+function mortgage(){return G.own?Math.round(pay(G.own.loan,G.rate,G.own.years)):0}
+function saving(){return (takeHome()-SPEND[G.spend][1]*(G.married?1.6:1)-HOME[G.home][1]-debtPay()-mortgage())*12}
+// 지금 집을 판다면 손에 남는 돈
+function sale(){var o=G.own,v=G.price[o.k],held=G.age-o.age,f=fee(v),t=cgt(v,o.buy,o.tax+o.fee+f,held),back=o.cut&&held<3?o.cut:0;
+ return {value:v,held:held,loan:o.loan,fee:f,tax:t,back:back,net:v-o.loan-f-t-back}}
+// k 집을 사려면: 가진 집은 팔고 산다
+function deal(k){var s=G.own?sale():null,have=cashAll()+(s?s.net:0),first=!G.everOwned,q=quote(G.price[k],k,income(),have,debtPay(),G.rate,first);
+ return {k:k,sale:s,have:have,first:first,q:q,ok:have>=q.need}}
+function buy(t){var k=t.k,price=G.price[k],q=t.q,cut=t.first&&price<=120000?acqTax(price,false)-q.tax:0;
+ G.own={k:k,buy:price,age:G.age,loan:q.loan,years:30,tax:q.tax,fee:q.fee,cut:cut};G.everOwned=true;G.home='own';G.deposit=0;G.cash=t.have-q.need;
+ G.trail.push(G.age+'세 '+REG[k].n+' '+won(price)+(t.sale?' (갈아타기)':''));G.log.push(G.age+'세 집을 삼 — '+REG[k].n);hud();
+ if(k===G.reg){G.bought={age:G.age,price:price,q:q,left:G.cash,rest:takeHome()-q.month-debtPay()};return finish()}
+ var p=clear();p.appendChild(el('div','when',G.age+'세'));p.appendChild(el('h2',null,t.sale?'집을 갈아탔습니다':'첫 집이 생겼습니다'));
+ p.appendChild(el('p',null,REG[k].n+' · '+won(price)+'. 빚 '+won(q.loan)+', 매달 '+won(q.month)+'을 갚습니다. 남은 현금 '+won(G.cash)+'.'));
+ p.appendChild(el('div','card','산 값보다 올라도 2년 안에 팔면 차익의 60~70%가 세금입니다. 2년을 살면 12억 원까지는 비과세입니다. 감면받은 취득세는 3년 안에 팔면 돌려내야 합니다.'));
+ p.appendChild(src('cgt'));plan(p)}
+function sellNow(){var s=sale();G.cash+=s.net;G.own=null;G.home='rent';var dep=Math.min(1000,Math.max(0,G.cash));G.deposit=dep;G.cash-=dep;hud();return s}
+function preview(){var s=$('pv');if(s)s.textContent='이대로면 올해 '+won(saving())+(saving()<0?' 줄어듭니다':' 모읍니다')+'. 올해 살림: '+SPEND[G.spend][0]+' · '+HOME[G.home][0]+' · '+INV[G.inv]}
+function plan(p){var box=el('div','plan');box.appendChild(el('h3',null,'살림 (바꾸고 싶을 때만)'));
+ seg(box,'씀씀이',SPEND,G.spend,function(k){G.spend=k});
+ if(G.own)box.appendChild(el('p','dim','내 집에 삽니다: '+REG[G.own.k].n+' · 지금 값 '+won(G.price[G.own.k])+', 남은 빚 '+won(G.own.loan)+', 월 상환 '+won(mortgage())));
+ else{var homes={parents:HOME.parents,rent:HOME.rent,jeonse:HOME.jeonse};seg(box,'사는 곳 (전세 보증금 '+won(G.jeonse[G.reg])+', 전세대출 없다고 가정)',homes,G.home,setHome)}
+ seg(box,'모은 돈 굴리기 (수익률은 가정)',INV,G.inv,function(k){G.inv=k});
+ var pv=el('p','dim');pv.id='pv';box.appendChild(pv);p.appendChild(box);preview();
+ p.appendChild(btn(G.own?'갈아타기 알아보기':'집 알아보기',house));p.appendChild(btn('1년 보내기 →',year,'main'))}
+function year(){var dep=pick([2,3,3,4]),stock=pick([-22,-8,4,9,12,18,26]),s=G.inv==='safe'?dep:G.inv==='risk'?stock:(dep+stock)/2;
+ var gain=Math.round(G.cash*s/100),save=Math.round(saving());G.cash+=gain+save;
+ var notes=['저축 '+won(save)+', 굴린 결과 '+won(gain)+' ('+(Math.round(s*10)/10)+'%)'];
+ var forced=G.cash<0&&G.own&&G.spend==='low';
+ if(G.cash<0&&!forced){notes.push('돈이 바닥나 씀씀이를 줄였습니다.');G.cash=0;G.spend='low'}
+ if(G.own){var o=G.own,m=mortgage(),bal=o.loan;for(var n=0;n<12;n++)bal=Math.max(0,bal*(1+G.rate/1200)-m);o.loan=Math.round(bal);o.years=Math.max(1,o.years-1)}
+ var before=G.price[G.reg],mine0=G.own?G.price[G.own.k]:0,move={};['seoul','metro','local'].forEach(function(a){var c=pick([-8,-3,0,2,4,6,11]);move[a]=a==='local'?Math.round(c*0.6):c});
+ for(var k in REG){var c=move[REG[k].area];G.price[k]=Math.round(G.price[k]*(1+c/100));G.jeonse[k]=Math.round(G.jeonse[k]*(1+c/200))}
+ notes.push('목표 집값 '+won(before)+' → '+won(G.price[G.reg]));
+ if(G.own)notes.push('내 집값 '+won(mine0)+' → '+won(G.price[G.own.k])+', 남은 빚 '+won(G.own.loan));
+ G.rate=Math.max(3,Math.min(7,G.rate+pick([-0.5,-0.25,0,0,0.25,0.5,1])));notes.push('대출 금리(가정) 연 '+G.rate+'%');
+ if(G.carLeft>0)G.carLeft--;
+ if(G.debtLeft>0){G.debtLeft--;if(!G.debtLeft)notes.push('투자 빚을 다 갚았습니다.')}
+ if(G.lent&&Math.random()<0.25){G.cash+=G.lent;notes.push('형제가 '+won(G.lent)+'을 갚았습니다.');G.lent=0}
+ G.i++;G.age++;
+ if(forced){var sold=sellNow();if(G.cash<0){G.cash=0}notes.push('아껴 써도 상환을 감당하지 못해 집을 팔았습니다. 팔고 남은 돈 '+won(sold.net)+'.')}
+ hud();
+ if(G.i>=EV.length)return finish();
+ var p=clear();p.appendChild(el('h2',null,'한 해가 지났습니다'));notes.forEach(function(n){p.appendChild(el('p',null,n))});p.appendChild(btn('다음',event,'main'))}
+function lines(p,rows){var t=el('table');rows.forEach(function(r){var tr=el('tr',r[2]?'hi':null);tr.appendChild(el('td',null,r[0]));tr.appendChild(el('td',null,r[1]));t.appendChild(tr)});p.appendChild(t)}
+function breakdown(p,price,q,cash,first){var min=Math.min(q.ltv,q.dsr,q.cap);
+ lines(p,[['집값',won(price)],['① 집값 기준 (LTV '+Math.round(q.ltvR*100)+'%)',won(q.ltv),q.ltv===min],['② 소득 기준 (DSR 40%)',won(q.dsr),q.dsr===min],['③ 가격 구간 한도',q.cap>=1e9?'해당 없음':won(q.cap),q.cap===min],
+ ['빌릴 수 있는 돈 (가장 작은 것)',won(q.loan)],[!first?'취득세 (두 번째 집부터는 감면 없음)':price<=120000?'취득세 (생애최초 감면 반영)':'취득세 (12억 초과는 감면 없음)',won(q.tax)],['중개보수 (상한 기준)',won(q.fee)],['필요한 내 돈',won(q.need),true],[G&&G.own?'팔고 남는 돈 + 현금':'지금 가진 돈',won(cash)],['월 상환액 (30년)',won(q.month)]]);
+ p.appendChild(el('p','dim','② 는 30년 원리금균등 상환에 스트레스 금리(수도권·규제지역 3%p, 지방은 0.75%p로 가정)를 더해 계산한 어림값입니다. 금리 유형에 따라 실제 한도는 다릅니다. 지방교육세·등기비·이사비는 뺐으니 실제로는 돈이 더 필요합니다.'));
+ ['price','loan','cap','first','tax','fee'].forEach(function(k){p.appendChild(src(k))})}
+function house(){var keep=Array.prototype.slice.call($('p').childNodes);
+ function back(){var p=clear();keep.forEach(function(n){p.appendChild(n)});preview();hud()}
+ function list(){var p=clear();p.appendChild(el('h2',null,G.own?'어느 집으로 옮길까요?':'어느 집을 알아볼까요?'));
+  if(G.own){var s=sale();p.appendChild(el('p',null,'지금 집을 팔면 (보유 '+s.held+'년)'));lines(p,[['파는 값',won(s.value)],['남은 빚 갚기','− '+won(s.loan)],['중개보수','− '+won(s.fee)],['양도소득세','− '+won(s.tax)]].concat(s.back?[['감면받은 취득세 반환','− '+won(s.back)]]:[],[['손에 남는 돈',won(s.net),true]]));
+   if(s.value>120000)p.appendChild(el('p','dim','12억 원 초과분의 양도세는 이 계산에서 뺐습니다.'));p.appendChild(src('cgt'))}
+  LADDER[G.reg].forEach(function(k){if(G.own&&G.own.k===k)return;var t=deal(k),x=btn(REG[k].n+' · '+won(G.price[k])+(k===G.reg?' ★목표':''),function(){detail(t)});x.appendChild(el('small',null,t.ok?'지금 살 수 있습니다':won(t.q.need-t.have)+' 모자람'));p.appendChild(x)});
+  p.appendChild(src('quint'));p.appendChild(btn('돌아가기',back))}
+ function detail(t){var p=clear(),q=t.q;p.appendChild(el('h2',null,REG[t.k].n));breakdown(p,G.price[t.k],q,t.have,t.first);if(GOALS.indexOf(t.k)<0)p.appendChild(src('quint'));
+  if(t.ok){var rest=takeHome()-q.month-debtPay();p.appendChild(el('div','card','사면 매달 '+won(q.month)+'을 갚고 '+won(rest)+'으로 생활합니다. 금리가 2%p 오르면 월 '+won(Math.round(pay(q.loan,G.rate+2,30)))+'입니다.'+(t.sale?' 지금 집을 팔고 같은 때에 산다고 가정합니다.':'')));
+   p.appendChild(btn(t.sale?'지금 집을 팔고 이 집으로 옮긴다':'이 집을 산다',function(){buy(t)},'main'))}
+  else p.appendChild(el('div','card','아직 '+won(q.need-t.have)+'이 모자랍니다.'));
+  p.appendChild(btn('다른 집 보기',list))}
+ list()}
+function finish(){bg='home';hud();var p=clear(),b=G.bought;
+ p.appendChild(el('h2',null,b?b.age+'세, 목표한 집을 샀습니다':G.own?'마흔셋, 집은 있지만 목표까지는 아직입니다':'마흔셋, 아직 내 집은 없습니다'));
+ if(b){p.appendChild(el('p',null,won(b.price)+'짜리 집. 빚 '+won(b.q.loan)+', 남은 현금 '+won(b.left)+', 상환 뒤 월 '+won(b.rest)+'.'));
+  var c=pick([-15,-8,6,12,20]);p.appendChild(el('p',null,'3년 뒤(가정) 집값은 '+(c>0?'+':'')+c+'%, '+won(Math.round(b.price*(1+c/100)))+'입니다.'+(c<0?' 빚은 거의 그대로입니다.':'')));
+  if(b.rest<SPEND.low[1])p.appendChild(el('div','card','상환하고 남는 돈이 아껴 쓰는 생활비보다 적습니다. 살 수는 있어도 버티기 어려운 집이었습니다.'))}
+ else if(G.own){var s=sale();p.appendChild(el('p',null,REG[G.own.k].n+'에 삽니다. 집값 '+won(s.value)+', 남은 빚 '+won(s.loan)+', 현금 '+won(cashAll())+'. 팔면 현금까지 '+won(cashAll()+s.net)+'입니다.'))}
+ else p.appendChild(el('p',null,'모은 돈 '+won(cashAll())+'. 집이 없는 것은 실패가 아닙니다. 다만 목표를 바꿀지, 시간을 더 쓸지, 벌이를 바꿀지는 정해야 합니다.'));
+ if(G.trail.length){p.appendChild(el('h3',null,'내가 거친 집'));G.trail.forEach(function(x){p.appendChild(el('p','dim',x))})}
+ p.appendChild(el('h3',null,'당신이 고른 생각'));
+ if(G.v.length){var free=G.v.filter(function(x){return x[2]>0}).length;
+  p.appendChild(el('p',null,G.v.length+'번 중 '+free+'번, 개인의 선택과 책임·가격에 맡기는 쪽을 골랐습니다. '+(free/G.v.length>=0.7?'자유주의에 가까운 편입니다.':free/G.v.length<=0.3?'나라의 개입을 믿는 편입니다.':'사안마다 다르게 판단합니다.')));
+  G.v.forEach(function(x){p.appendChild(el('p','dim',(x[2]>0?'[자유] ':'[개입] ')+x[0]+' — '+x[1]))});
+  p.appendChild(el('p','dim','몇 개의 답으로 사람을 정할 수는 없습니다. 돈을 모은 방식은 점수에 넣지 않았습니다. 빚을 적게 낸다고 자유주의자인 것도, 아닌 것도 아닙니다.'))}
+ else p.appendChild(el('p','dim','생각을 묻는 장면 전에 집을 샀습니다.'));
+ p.appendChild(btn('내 실제 숫자로 계산해 보기',mine,'main'));p.appendChild(btn('처음부터',title))}
+function mine(){G=null;bg='home';hud();var p=clear();p.appendChild(el('h2',null,'내 숫자로 계산'));
+ p.appendChild(el('p','dim','무주택 생애최초 기준의 대략 계산입니다. 입력한 값은 어디에도 보내거나 저장하지 않습니다. 실제 한도는 은행에서 확인하세요.'));
+ var f={};[['income','연소득(세전, 만원)',4000],['cash','가진 돈(만원)',5000],['debt','지금 갚는 빚 월 상환액(만원)',0],['price','사려는 집값(만원)',50000],['rate','대출 금리(%)',4.5]].forEach(function(x){var l=el('label',null,x[1]),i=el('input');i.type='number';i.value=x[2];f[x[0]]=i;l.appendChild(i);p.appendChild(l)});
+ var s=el('select');GOALS.forEach(function(k){var o=el('option',null,REG[k].n);o.value=k;s.appendChild(o)});p.appendChild(s);var out=el('div');
+ p.appendChild(btn('계산',function(){out.innerHTML='';var n=function(k){return Math.max(0,+f[k].value||0)},q=quote(n('price'),s.value,n('income'),n('cash'),n('debt'),n('rate')||0.1,true);breakdown(out,n('price'),q,n('cash'),true);out.appendChild(el('div','card',q.ok?'계산상으로는 살 수 있습니다.':won(q.need-n('cash'))+'이 모자랍니다.'))},'main'));
+ p.appendChild(out);p.appendChild(btn('돌아가기',title))}
+title();
+</script></body></html>
