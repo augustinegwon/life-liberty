@@ -8,7 +8,7 @@ h1{color:#f0b450;margin:14px 0 4px}h2{margin:2px 0 8px;font-size:19px;color:#f0b
 button{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:#2a2737;border:2px solid #000;padding:10px 12px;margin:8px 0;cursor:pointer}button:hover{border-color:#f0b450}button.main{border-color:#7fc8a9}button small{display:block;color:#a49cae}
 .seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{flex:1 1 30%}summary{cursor:pointer;margin:10px 0;color:#a49cae;font-size:13px}.seg button{margin:2px 0;padding:6px;font-size:12px;text-align:center}.seg button.on{background:#f0b450;color:#1d1b26}
 .plan{border-top:1px solid #443f55;margin-top:18px}.card{background:#2a2737;border-left:3px solid #7fc8a9;padding:8px 12px;margin:10px 0}.dim{color:#a49cae;font-size:13px}
-.src{font-size:11px;color:#a49cae;margin:6px 0}.src a{color:#8fb8d8}table{width:100%;border-collapse:collapse;font-size:13px}td{border-bottom:1px solid #35314a;padding:4px 0}td:last-child{text-align:right;white-space:nowrap}tr.hi td{color:#f0b450}
+.src{font-size:11px;color:#a49cae;margin:6px 0}.src a{color:#8fb8d8}table{width:100%;border-collapse:collapse;font-size:13px}td{border-bottom:1px solid #35314a;padding:4px 0}td:last-child{text-align:right;white-space:nowrap}tr.hi td{color:#f0b450}.cmp td{text-align:right;padding:4px 2px}.cmp td:first-child{text-align:left;color:#a49cae}.cmp tr:first-child td{color:#eee8da;font-weight:bold}
 label{display:block;font-size:13px;margin:6px 0}input,select{width:100%;font:inherit;padding:6px;background:#2a2737;color:#eee8da;border:2px solid #000}
 </style></head><body><main><canvas id="cv" width="160" height="80"></canvas><div id="hud"></div><div id="p"></div></main>
 <script>// 160x80 도트 장면
@@ -436,14 +436,32 @@ function lines(p,rows){var t=el('table');rows.forEach(function(r){var tr=el('tr'
 function breakdown(p,price,q,cash,first){var min=Math.min(q.ltv,q.dsr,q.cap);
  lines(p,[['집값',won(price)],['① 집값 기준 (LTV '+Math.round(q.ltvR*100)+'%)',won(q.ltv),q.ltv===min],['② 소득 기준 (DSR 40%)',won(q.dsr),q.dsr===min],['③ 가격 구간 한도',q.cap>=1e9?'해당 없음':won(q.cap),q.cap===min],
  ['빌릴 수 있는 돈 (가장 작은 것)',won(q.loan)],[!first?'취득세 (두 번째 집부터는 감면 없음)':price<=120000?'취득세 (생애최초 감면 반영)':'취득세 (12억 초과는 감면 없음)',won(q.tax)],['중개보수 (상한 기준)',won(q.fee)],['필요한 내 돈',won(q.need),true],[G&&G.own?'팔고 남는 돈 + 현금':'지금 가진 돈',won(cash)],['월 상환액 (30년)',won(q.month)]]);
+ if(q.loan>=Math.floor(q.dsr)-1)p.appendChild(el('div','card','이 집은 소득이 대출 액수를 정했습니다. 집값이 더 비싸도 소득이 같으면 대출과 월 상환액은 같고, 내 돈이 더 필요합니다.'));
  p.appendChild(el('p','dim','② 는 30년 원리금균등 상환에 스트레스 금리(수도권·규제지역 3%p, 지방은 0.75%p로 가정)를 더해 계산한 어림값입니다. 금리 유형에 따라 실제 한도는 다릅니다. 지방교육세·등기비·이사비는 뺐으니 실제로는 돈이 더 필요합니다.'));
  ['price','loan','cap','first','tax','fee'].forEach(function(k){p.appendChild(src(k))})}
+// 대출 액수를 정한 것
+function limit(q){return q.loan>=Math.floor(q.dsr)-1?'소득':q.loan>=Math.floor(q.ltv)-1?'집값':'구간 한도'}
+function short1(v){return v>=10000?(Math.round(v/1000)/10)+'억':Math.round(v).toLocaleString()+'만'}
+function compare(p,ds){if(!ds.length)return;var NAME={s1:'서울 싼 집',m1:'수도권 싼 집',n1:'지방 싼 집',seoul:'서울 중간',metro:'수도권 중간',local:'지방 중간'};
+ var t=el('table','cmp'),row=function(label,f,hi){var tr=el('tr',hi?'hi':null);tr.appendChild(el('td',null,label));ds.forEach(function(d){tr.appendChild(el('td',null,f(d)))});t.appendChild(tr)};
+ row('',function(d){return NAME[d.k]});
+ row('집값',function(d){return short1(G.price[d.k])});
+ row('은행 대출',function(d){return short1(d.q.loan)});
+ row('한도를 정한 것',function(d){return limit(d.q)});
+ row('필요한 내 돈',function(d){return short1(d.q.need)},true);
+ row('지금 모자람',function(d){return d.ok?'없음':short1(d.q.need-d.have)});
+ row('월 상환 (30년)',function(d){return d.q.month+'만'});
+ p.appendChild(t);
+ var same=ds.filter(function(d){return limit(d.q)==='소득'});
+ if(same.length>1)p.appendChild(el('div','card','월 상환액이 비슷한 이유: 이 집들은 집값이 아니라 내 소득이 대출 액수를 정합니다(DSR: 1년에 갚는 돈이 연소득의 40%까지). 그래서 비싼 집을 골라도 은행은 더 빌려주지 않고, 차이는 모두 ‘필요한 내 돈’으로 옵니다. 소득이 늘거나 갚는 할부가 줄면 대출이 늘어납니다.'))}
 function house(){var keep=Array.prototype.slice.call($('p').childNodes);
  function back(){var p=clear();keep.forEach(function(n){p.appendChild(n)});redraw();hud()}
  function list(){var p=clear();p.appendChild(el('h2',null,G.own?'어느 집으로 옮길까요?':'어느 집을 알아볼까요?'));
   if(G.own){var s=sale();p.appendChild(el('p',null,'지금 집을 팔면 (보유 '+Math.floor(s.mon/12)+'년 '+s.mon%12+'개월)'));lines(p,[['파는 값',won(s.value)],['남은 빚 갚기','− '+won(s.loan)],['중개보수','− '+won(s.fee)],['양도소득세','− '+won(s.tax)]].concat(s.back?[['감면받은 취득세 반환','− '+won(s.back)]]:[],[['손에 남는 돈',won(s.net),true]]));
    if(s.value>120000)p.appendChild(el('p','dim','12억 원 초과분의 양도세는 이 계산에서 뺐습니다.'));p.appendChild(src('cgt'))}
-  LADDER[G.reg].forEach(function(k){if(G.own&&G.own.k===k)return;var t=deal(k),x=btn(REG[k].n+' · '+won(G.price[k])+(k===G.reg?' ★목표':''),function(){detail(t)});x.appendChild(el('small',null,t.ok?'지금 살 수 있습니다':won(t.q.need-t.have)+' 모자람'));p.appendChild(x)});
+  var ds=LADDER[G.reg].filter(function(k){return !G.own||G.own.k!==k}).map(deal);
+  compare(p,ds);
+  ds.forEach(function(t){var x=btn(REG[t.k].n+(t.k===G.reg?' ★목표':'')+' 자세히 보기',function(){detail(t)});x.appendChild(el('small',null,t.ok?'지금 살 수 있습니다':won(t.q.need-t.have)+' 모자람'));p.appendChild(x)});
   p.appendChild(src('quint'));p.appendChild(btn('돌아가기',back))}
  function detail(t){var p=clear(),q=t.q;p.appendChild(el('h2',null,REG[t.k].n));breakdown(p,G.price[t.k],q,t.have,t.first);if(G.stock||G.sav||G.cred)p.appendChild(el('p','dim','사게 되면 주식은 모두 팔고, 적금은 깨고, 신용대출은 갚습니다. 위의 가진 돈은 그 뒤의 금액입니다.'));if(GOALS.indexOf(t.k)<0)p.appendChild(src('quint'));
   if(t.ok){var rest=takeHome()-q.month-carPay();p.appendChild(el('div','card','사면 매달 '+won(q.month)+'을 갚고 '+won(rest)+'으로 생활합니다. 금리가 2%p 오르면 월 '+won(Math.round(pay(q.loan,G.rate+2,30)))+'입니다.'+(t.sale?' 지금 집을 팔고 같은 때에 산다고 가정합니다.':'')));
