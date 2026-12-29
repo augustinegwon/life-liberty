@@ -53,6 +53,14 @@ input[type=text]{width:100%;font:inherit;padding:8px;background:var(--card);colo
 #diary{margin-top:14px;border-top:1px solid #fff2}
 #diary p{margin:3px 0}
 #diary:empty{border:0}
+#stage{position:relative}
+#find{position:absolute;width:48px;height:48px;padding:8px;border-radius:50%;background:#1d1b26dd;animation:bob 1.2s ease-in-out infinite}
+#find canvas{width:100%;border:0;aspect-ratio:1}
+@keyframes bob{50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){#find{animation:none}}
+#toast{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(496px,calc(100% - 24px));background:var(--card);border:2px solid #000;padding:6px 10px 10px}
+#toast p{margin:2px 0 8px;font-size:13px}
+main{padding-bottom:120px!important}
 table{width:100%;border-collapse:collapse;font-size:11px}
 td{border-bottom:1px solid #fff2;padding:4px 2px}
 td+td{text-align:right}
@@ -60,13 +68,14 @@ td+td{text-align:right}
 </head>
 <body>
 <main>
-<canvas id="cv" width="160" height="80" role="img" aria-label="도트 장면"></canvas>
+<div id="stage"><canvas id="cv" width="160" height="80" role="img" aria-label="도트 장면"></canvas><button id="find" style="display:none"></button></div>
 <div id="hud"></div>
 <div id="clock" style="display:none"><span id="month"></span><i><u id="prog"></u></i><button id="pause">멈춤</button><button id="speed">1배속</button></div>
 <div id="bars"></div>
 <div id="facts"></div>
 <div id="panel"></div>
 <div id="diary"></div>
+<div id="toast" style="display:none"></div>
 </main>
 <script>
 // 실제 통계. 2026-12-28에 Our World in Data 원자료(full CSV)에서 옮김. 출처는 docs/SOURCES.md
@@ -760,7 +769,7 @@ function drawPerson(R,px,foot,g,tick){
   if(a>=72){ R(px+w+3,top+14,1,foot-top-14,'#7a5230'); R(px+w+1,top+14,3,1,'#7a5230'); }
 }
 
-var VERSION='0.2.0';
+var VERSION='0.3.0';
 var NOW=2026; // 이 해까지는 실제 역사, 그 뒤는 가정 시나리오
 var IDEO={L:'자유주의',S:'사회주의',N:'국가·권위주의',D:'개입·복지주의'};
 function newGame(o){
@@ -1003,6 +1012,80 @@ function simScene(g,month){
   return list[Math.floor(month/2)%list.length];
 }
 
+// 해가 흐르는 동안 스치는 작은 순간. 놓쳐도 손해가 없고, 설명이나 교훈을 달지 않는다.
+// 줍기: [아이콘, 이름, 시작나이, 끝나이, 시작연, 끝연, 나라(''=어디나), 한 줄, 효과]
+var FINDS=[
+ ['star','첫 걸음마',1,2,0,9999,'','세 걸음 걷고 주저앉아 웃었습니다.','m+1'],
+ ['heart','까꿍',0,3,0,9999,'','숨었다 나타나는 것만으로 세상이 즐겁습니다.','m+1'],
+ ['bug','잠자리',4,11,0,9999,'','잡았다가 날개가 떨려 놓아주었습니다.','m+1'],
+ ['coin','길에서 주운 동전',5,14,0,9999,'','한참 쥐고 다니다 손에서 쇠 냄새가 났습니다.','w+1'],
+ ['ball','해 질 녘 공놀이',6,15,0,9999,'','“한 판만 더”가 세 판이 됐습니다.','h+1'],
+ ['sweet','엿장수 가위 소리',4,14,1920,1975,'KR','고무신 한 짝과 바꿨다가 혼이 났습니다.','m+1'],
+ ['book','만화방',8,17,1958,1989,'KR','해가 진 줄도 몰랐습니다.','k+1'],
+ ['ball','길거리 야구',6,15,1920,1975,'US','유리창 하나가 희생됐습니다.','r+1'],
+ ['letter','쪽지',12,19,0,9999,'','접은 모양까지 기억에 남았습니다.','r+1'],
+ ['note','흥얼거린 노래',12,40,0,9999,'','하루 종일 같은 대목만 맴돌았습니다.','m+1'],
+ ['phone','삐삐 숫자',15,35,1992,1999,'KR','8282. 공중전화로 뛰었습니다.','r+1'],
+ ['phone','긴 통화',13,30,1960,2005,'US','전화선을 손가락에 감고 두 시간을 보냈습니다.','r+1'],
+ ['cup','커피 한 잔',20,70,1965,9999,'KR','식기 전에 마신 날은 드뭅니다.','m+1'],
+ ['cup','커피 한 잔',20,70,0,9999,'US','리필을 두 번 받았습니다.','m+1'],
+ ['bag','첫 바다 여행',18,45,0,9999,'','신발에서 모래가 한 달 동안 나왔습니다.','m+1'],
+ ['bag','여권 도장',20,75,1989,9999,'KR','첫 도장은 괜히 여러 번 펼쳐 봅니다.','k+1'],
+ ['heart','손을 잡았다',18,45,0,9999,'','걷는 속도가 느려졌습니다.','r+1'],
+ ['coin','보너스',22,60,1960,9999,'','봉투를 두 번 세어 봤습니다.','w+1'],
+ ['photo','가족사진',25,70,0,9999,'','누구 하나는 꼭 눈을 감았습니다.','r+1'],
+ ['leaf','퇴근길 노을',20,65,0,9999,'','잠깐 서서 봤습니다. 그걸로 됐습니다.','m+1'],
+ ['book','다시 펼친 책',30,90,0,9999,'','젊을 때 그은 밑줄이 낯섭니다.','k+1'],
+ ['plant','화분의 새잎',35,110,0,9999,'','죽은 줄 알았는데 살아 있었습니다.','m+1'],
+ ['photo','빛바랜 사진',55,110,0,9999,'','이름이 바로 떠오르지 않아 한참 웃었습니다.','m+1'],
+ ['sun','볕 좋은 오후',60,110,0,9999,'','졸다 깨니 어깨에 담요가 있었습니다.','h+1'],
+ ['letter','손주의 그림',58,110,0,9999,'','당신 얼굴이라는데 귀가 셋입니다.','r+1'],
+ ['star','별똥별',6,110,0,9999,'','소원을 다 말하기 전에 사라졌습니다.','m+1'],
+ ['sweet','남이 사 준 붕어빵',6,90,1950,9999,'KR','꼬리부터 먹는지로 잠깐 다퉜습니다.','m+1'],
+ ['leaf','네잎클로버',5,100,0,9999,'','책갈피에 끼워 두고 잊었습니다.','m+1']
+];
+// 잠깐: [시작나이, 끝나이, 상황, [선택, 결과], [선택, 결과]]
+var PAUSES=[
+ [1,4,'밥상에 낯선 반찬이 올랐습니다.',['한 입','얼굴을 잔뜩 찡그렸습니다.'],['도리도리','숟가락이 비행기가 되어 돌아왔습니다.']],
+ [5,12,'갑자기 비가 옵니다.',['그냥 맞는다','감기 전까지는 최고의 하루였습니다.'],['처마 밑에서 기다린다','낯선 아이와 빗방울을 셌습니다.']],
+ [6,12,'길가의 강아지가 따라옵니다.',['이름을 지어 준다','그날부터 그 골목이 즐거워졌습니다.'],['손만 흔든다','한참 뒤를 돌아봤습니다.']],
+ [13,19,'좋아하는 사람이 저쪽에서 옵니다.',['인사한다','목소리가 뒤집혔습니다.'],['못 본 척','신발만 열심히 봤습니다.']],
+ [13,19,'시험 전날 밤입니다.',['밤을 새운다','시험지 위에서 잠깐 잤습니다.'],['그냥 잔다','꿈에서는 다 맞혔습니다.']],
+ [16,30,'친구가 늦은 밤에 부릅니다.',['나간다','별 얘기 안 했는데 오래 기억납니다.'],['다음에 보자','다음은 생각보다 늦게 왔습니다.']],
+ [20,55,'점심 메뉴를 정해야 합니다.',['늘 먹던 것','실패가 없었습니다.'],['처음 보는 것','실패였지만 이야깃거리가 됐습니다.']],
+ [20,65,'버스가 막 떠나려 합니다.',['뛴다','탔습니다. 숨이 한참 안 돌아왔습니다.'],['다음 걸 탄다','기다리며 하늘을 봤습니다.']],
+ [25,70,'옷장에서 오래된 옷이 나왔습니다.',['입어 본다','단추가 항복했습니다.'],['그대로 둔다','언젠가는, 이라고 또 말했습니다.']],
+ [30,75,'식구가 만든 음식이 짭니다.',['맛있다고 한다','다음 주에 또 나왔습니다.'],['솔직히 말한다','다음엔 당신이 만들게 됐습니다.']],
+ [40,90,'거울에서 흰머리를 찾았습니다.',['뽑는다','두 개가 더 보였습니다.'],['둔다','제법 어울립니다.']],
+ [55,110,'새 기계가 말을 듣지 않습니다.',['설명서를 읽는다','설명서도 말을 듣지 않았습니다.'],['아이에게 묻는다','“아까 말했잖아요.”']],
+ [60,110,'아침 일찍 눈이 떠졌습니다.',['산책','첫 빵 냄새를 맡았습니다.'],['이불 속','라디오 소리에 다시 잠들었습니다.']],
+ [8,110,'문득 하늘이 예쁩니다.',['멈춰 선다','옆 사람도 따라 올려다봤습니다.'],['가던 길 간다','그래도 기분은 좋았습니다.']]
+];
+// 9×9 도트 아이콘
+var ICONS={
+ star:['....#....','....#....','...###...','#########','.#######.','..#####..','..##.##..','.##...##.','.........'],
+ heart:['.........','.##...##.','####.####','#########','#########','.#######.','..#####..','...###...','....#....'],
+ bug:['.##...##.','####.####','.###.###.','....#....','.###.###.','##..#..##','....#....','....#....','.........'],
+ coin:['..#####..','.##...##.','##..#..##','#..###..#','#...#...#','#..###..#','##..#..##','.##...##.','..#####..'],
+ ball:['..#####..','.#.....#.','#..#.#..#','#.......#','#.#...#.#','#..###..#','#.......#','.#.....#.','..#####..'],
+ sweet:['.........','#..###..#','##.###.##','#########','#########','##.###.##','#..###..#','.........','.........'],
+ book:['.........','###...###','#..#.#..#','#...#...#','#...#...#','#...#...#','#..#.#..#','###...###','.........'],
+ letter:['.........','#########','##.....##','#.#...#.#','#..#.#..#','#...#...#','#.......#','#########','.........'],
+ note:['....####.','....#..#.','....#..#.','....#..#.','....#..#.','.####.###','#####.###','.###..##.','.........'],
+ phone:['.#####...','.#...#...','.#...#...','.#...#...','.#####...','.#.#.#...','.#.#.#...','.#####...','.........'],
+ cup:['..#..#...','...#..#..','.........','#######..','#######.#','#######.#','#######..','.#####...','.........'],
+ bag:['...###...','..#...#..','#########','#########','###...###','#########','#########','#########','.........'],
+ photo:['#########','#.......#','#.##....#','#.##....#','#....#..#','#...###.#','#..#####.','#########','.........'],
+ leaf:['.....####','...######','..####.##','.####.###','.###.###.','.##.###..','..#.##...','.#.......','#........'],
+ plant:['.##...##.','.###.###.','..##.##..','....#....','#########','.#######.','.#######.','..#####..','.........'],
+ sun:['....#....','.#..#..#.','..#####..','..#####..','#########','..#####..','..#####..','.#..#..#.','....#....']
+};
+function findsFor(g){ var y=yearOf(g); return FINDS.filter(function(f){ return g.age>=f[2]&&g.age<=f[3]&&y>=f[4]&&y<=f[5]&&(f[6]===''||f[6]===g.country); }); }
+function pausesFor(g){ return PAUSES.filter(function(p){return g.age>=p[0]&&g.age<=p[1];}); }
+// 덜 본 것부터 고른다
+function lessSeen(list,key,seen){ if(!list.length) return null; var min=Math.min.apply(null,list.map(function(x){return seen[key(x)]||0}));
+  var c=list.filter(function(x){return (seen[key(x)]||0)===min}); return c[Math.floor(Math.random()*c.length)]; }
+
 var G=null, SCENE='home', TICK=0, KEY='liberty-life-v1';
 var $=function(id){return document.getElementById(id);};
 var CNAME={KR:'대한민국',US:'미국',KP:'북녘'};
@@ -1011,8 +1094,8 @@ function el(tag,cls,text){ var e=document.createElement(tag); if(cls)e.className
 function btn(text,fn,cls){ var b=el('button',cls||'choice',text); b.onclick=fn; return b; }
 function clear(){ var p=$('panel'); p.innerHTML=''; window.scrollTo(0,0); return p; }
 var CLOCK={on:false,speed:1,paused:false,hold:0}, DIARY=[];
-function stopClock(){ CLOCK.on=false; $('clock').style.display='none'; $('diary').innerHTML=''; }
-function startYear(){ G.sec=0; G.month=0; G.focusOpt=null; G.plan=null; DIARY=[]; CLOCK.hold=0; runClock(); }
+function stopClock(){ clearMoment(); CLOCK.on=false; $('clock').style.display='none'; $('diary').innerHTML=''; }
+function startYear(){ clearMoment(); MOMENT.wait=3; G.sec=0; G.month=0; G.focusOpt=null; G.plan=null; DIARY=[]; CLOCK.hold=0; runClock(); }
 function runClock(){ CLOCK.on=true; $('clock').style.display=''; diaryDraw(); clockDraw(); setScene(SCENE); }
 function clockDraw(){ $('month').textContent=(G.month+1)+'월'; $('prog').style.width=Math.min(100,G.sec/YEAR_SEC*100)+'%'; }
 function diaryDraw(){ var d=$('diary'); d.innerHTML=''; DIARY.slice(-4).forEach(function(s){ d.appendChild(el('p','dim',s)); }); }
@@ -1024,6 +1107,38 @@ function monthTick(m){
   if(!G.queue.length) setScene(simScene(G,m));
   save();
 }
+// 작은 순간: 올해의 선택을 마친 뒤에만 나타난다. 시간은 배속과 상관없이 실제 초로 센다
+var MOMENT={wait:3,left:0,kind:0};
+function clearMoment(){ MOMENT.left=0; var f=$('find'), t=$('toast'); f.style.display='none'; t.style.display='none'; f.innerHTML=''; t.innerHTML=''; }
+function momentTick(){
+  if(G.queue.length){ if(MOMENT.left>0) clearMoment(); return; }
+  if(MOMENT.left>0){ MOMENT.left-=0.25; if(MOMENT.left<=0){ clearMoment(); MOMENT.wait=5; } return; }
+  MOMENT.wait-=0.25; if(MOMENT.wait>0) return;
+  if(!G.seen) G.seen={};
+  MOMENT.kind++;
+  if(MOMENT.kind%3===0) pauseMoment(); else findMoment();
+}
+function note(line){ DIARY.push('✦ '+line); diaryDraw(); }
+function findMoment(){
+  var it=lessSeen(findsFor(G),function(x){return 'f'+x[1]},G.seen);
+  if(!it){ MOMENT.wait=5; return; }
+  var b=$('find'), c=document.createElement('canvas'); c.width=9; c.height=9;
+  var x=c.getContext('2d'); x.fillStyle='#f0b450'; ICONS[it[0]].forEach(function(row,j){ for(var i=0;i<9;i++) if(row[i]==='#') x.fillRect(i,j,1,1); });
+  b.appendChild(c); b.setAttribute('aria-label',it[1]); b.title=it[1];
+  b.style.left=(6+Math.random()*76)+'%'; b.style.top=(8+Math.random()*42)+'%'; b.style.display='';
+  b.onclick=function(){ clearMoment(); MOMENT.wait=5; G.seen['f'+it[1]]=(G.seen['f'+it[1]]||0)+1;
+    if(!G.album) G.album={}; G.album[it[1]]={line:it[7],icon:it[0],n:((G.album[it[1]]||{}).n||0)+1};
+    applyFx(G,it[8]); note(it[1]+' — '+it[7]); hud(); save(); };
+  MOMENT.left=8;
+}
+function pauseMoment(){
+  var it=lessSeen(pausesFor(G),function(x){return 'p'+x[2]},G.seen);
+  if(!it){ MOMENT.wait=5; return; }
+  var t=$('toast'); t.appendChild(el('p',null,it[2])); var row=el('div','row');
+  [it[3],it[4]].forEach(function(o){ row.appendChild(btn(o[0],function(){ clearMoment(); MOMENT.wait=6; G.seen['p'+it[2]]=(G.seen['p'+it[2]]||0)+1;
+    G.pauses=(G.pauses||0)+1; note(o[1]); save(); },'pick')); });
+  t.appendChild(row); t.style.display=''; MOMENT.left=10;
+}
 // 0.25초마다. 화면이 가려져 있으면 시간이 멈춘다
 setInterval(function(){
   if(!CLOCK.on||CLOCK.paused||!G||G.dead||document.hidden) return;
@@ -1031,13 +1146,14 @@ setInterval(function(){
   if(CLOCK.hold>0) CLOCK.hold-=0.25*CLOCK.speed;
   var m=Math.min(11,Math.floor(G.sec/(YEAR_SEC/12)));
   while(G.month<m) monthTick(G.month+1);
-  clockDraw();
-  if(G.sec>=YEAR_SEC && !G.queue.length && CLOCK.hold<=0) endYear();
+  clockDraw(); momentTick();
+  // 순간이 떠 있으면 사라지거나 누를 때까지 해를 넘기지 않는다
+  if(G.sec>=YEAR_SEC && !G.queue.length && CLOCK.hold<=0 && MOMENT.left<=0) endYear();
 },250);
 // 남은 달에 걸쳐 나눠 붙던 효과를 마저 반영
 function endYear(){
   if(G.plan){ var left=11-G.month; for(var k in G.plan.fx) G[k]+=G.plan.fx[k]*Math.max(0,left)/G.plan.months; clamp(G); G.plan=null; }
-  CLOCK.on=false;
+  CLOCK.on=false; clearMoment();
   if(!nextYear(G)){ save(); return finale(); }
   G.queue=planYear(G).map(qid); startYear(); step();
 }
@@ -1201,7 +1317,7 @@ function tourPick(){
   p.appendChild(btn('이번엔 건너뛰기',skip,'choice sub'));
 }
 function tourStep(t,i){
-  CLOCK.on=false; $('clock').style.display='none'; $('diary').innerHTML='';
+  clearMoment(); CLOCK.on=false; $('clock').style.display='none'; $('diary').innerHTML='';
   var s=t.steps[i]; $('hud').innerHTML=''; $('hud').appendChild(el('b',null,'체험 · '+t.name)); $('hud').appendChild(el('span',null,(i+1)+' / '+t.steps.length));
   setScene(s[0]); var p=clear(); p.appendChild(el('p',null,s[1]));
   s[2].forEach(function(c){ p.appendChild(btn(c[0],function(){ var q=clear(); q.appendChild(el('p','dim',c[0])); q.appendChild(el('p','big',c[1]));
@@ -1227,6 +1343,9 @@ function finale(){
   keys.forEach(function(k){ var d=el('div','card'+(G.pr[k]?' pr':' off')); d.appendChild(el('b',null,G.pr[k]?PRINCIPLES[k][0]:'아직 만나지 못한 원리')); if(G.pr[k]){ d.appendChild(el('p',null,PRINCIPLES[k][1])); d.appendChild(el('small',null,'내가 겪은 장면: '+G.pr[k].slice(0,3).join(', '))); } p.appendChild(d); });
   p.appendChild(el('h2',null,'생각해 볼 질문'));
   ['내 삶에서 가장 크게 작용한 것은 내 선택이었나, 제도였나?','다수가 원했던 것 가운데 소수의 자유를 해친 것은 없었나?','자유로운 사회도 실패했다(대공황, 1997·2008년 위기). 무엇이 그것을 고치게 했나?','성장한 독재(한국 1960~80년대, 칠레)는 자유 없이도 된다는 증거인가, 대가를 가린 것인가?'].forEach(function(q){ p.appendChild(el('p',null,'· '+q)); });
+  var names=Object.keys(G.album||{});
+  if(names.length){ p.appendChild(el('h2',null,'작은 순간들 '+names.length+'가지'));
+    names.forEach(function(n){ var a=G.album[n]; p.appendChild(el('p','dim',n+(a.n>1?' ×'+a.n:'')+' — '+a.line)); }); }
   p.appendChild(el('h2',null,'생애 기록'));
   var det=el('details'); det.appendChild(el('summary',null,'선택 '+G.log.length+'개 펼치기'));
   G.log.forEach(function(l){ det.appendChild(el('p','dim',l.y+' ('+l.a+'세) '+l.t+' — '+l.c)); }); p.appendChild(det);
