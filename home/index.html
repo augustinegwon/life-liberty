@@ -241,7 +241,7 @@ function month(fast){var rows=[],notes=[],s=SIDE[G.side],takeh=takeHome(),sidePa
  var net=takeh+sidePay+inv-live-home-debt-mort;G.cash+=net;G.months++;
  G.sum.pay+=takeh;G.sum.side+=sidePay;G.sum.inv+=inv;G.sum.out+=live+home+debt+mort;
  rows.push(['월급(실수령)','+'+takeh+'만']);if(sidePay)rows.push([s.n,(sidePay>0?'+':'−')+Math.abs(sidePay)+'만']);
- if(inv)rows.push(['예금·주식 수익 (올해 연 '+G.ret+'% 가정)',(inv>0?'+':'−')+Math.abs(inv)+'만']);
+ if(inv)rows.push(['예금·주식에서 '+(inv<0?'잃은 돈':'번 돈')+' (연 '+G.ret+'% 가정)',(inv>0?'+':'−')+Math.abs(inv)+'만']);
  rows.push(['생활비','−'+live+'만'],[G.own?'내 집 관리비 등':HOME[G.home][0],'−'+home+'만']);
  if(debt)rows.push(['할부·신용대출','−'+debt+'만']);if(mort)rows.push(['집 대출 상환','−'+mort+'만']);
  rows.push(['이번 달 남은 돈 (위의 일로 오간 돈 제외)',(net<0?'−':'+')+Math.abs(net)+'만',true]);
@@ -288,7 +288,7 @@ function hud(){var h=$('hud');h.innerHTML='';if(!G){return}
  var price=G.price[G.reg],o=G.own,t=deal(G.reg);
  [['나이',G.age+'세'],[o?'현금':'모은 돈(보증금 포함)',won(cashAll())]].concat(o?[['내 집값 − 빚',won(G.price[o.k]-o.loan)]]:[],[['목표 집값',won(price)]],[['체력',G.hp+' / 100'],['삶의 질',G.qol+' / 100']]).forEach(function(x){var d=el('div');d.appendChild(el('span',null,x[0]));d.appendChild(el('b',null,x[1]));h.appendChild(d)});
  var q=t.q,bar=el('div','bar');var f=el('i');f.style.width=Math.max(2,Math.min(100,t.have/q.need*100))+'%';bar.appendChild(f);h.appendChild(bar);
- h.appendChild(el('small',null,(o?'지금 집을 팔아 보태면 '+won(t.have)+'. ':'')+'목표 집은 내 돈 '+won(q.need)+'이 필요합니다 (지금 조건 기준)'))}
+ h.appendChild(el('small',null,(o?'지금 집을 팔아 보태면 '+won(t.have)+'. ':'')+'목표 집을 사려면 대출 말고 내 돈 '+won(q.need)+'이 있어야 합니다. '+(t.have>=q.need?'지금 살 수 있습니다.':'지금은 '+won(q.need-t.have)+'이 모자랍니다.')))}
 setInterval(function(){tick++;var g={birth:1997,age:G?G.age:30,sex:'m',country:'KR',flags:{},w:G&&G.own?70:40};drawScene($('cv'),bg,g,tick,(tick/8|0)%12+1)},220);
 
 function title(){G=null;bg='street';hud();var p=clear();
@@ -300,7 +300,7 @@ function setup(){var p=clear(),job=null;p.appendChild(el('h2',null,'무슨 일�
  JOBS.forEach(function(j){var b=btn(j.n+' · 연 '+won(j.y),function(){job=j;regions()});b.appendChild(el('small',null,j.d));p.appendChild(b)});p.appendChild(src('wage'));
  function regions(){var p=clear();p.appendChild(el('h2',null,'어디에 집을 갖고 싶나요?'));
   GOALS.forEach(function(k){p.appendChild(btn(REG[k].n+' · '+won(REG[k].p),function(){start(job,k)}))});p.appendChild(el('p','dim','비싸도 괜찮습니다. 살면서 싼 집부터 사서 옮겨 갈 수 있습니다.'));p.appendChild(src('price'))}}
-function start(job,reg){G={job:job,reg:reg,age:30,cash:3000,deposit:0,home:'parents',spend:'mid',inv:'safe',rate:4.5,price:{},jeonse:{},i:0,v:[],log:[],carLeft:0,debtLeft:0,debt:0,married:false,bought:null,hp:80,qol:60,side:'none',m:0,months:0,exp:0,study:0,deck:[],later:[],skip:[],hpSum:0,qolSum:0,ret:3,sum:{pay:0,side:0,inv:0,out:0},own:null,everOwned:false,trail:[],lent:0,first:{}};
+function start(job,reg){G={job:job,reg:reg,age:30,cash:3000,deposit:0,home:'parents',spend:'mid',inv:'safe',rate:4.5,price:{},jeonse:{},i:0,v:[],log:[],carLeft:0,debtLeft:0,debt:0,married:false,bought:null,hp:80,qol:60,side:'none',m:0,months:0,exp:0,study:0,deck:[],later:[],skip:[],hpSum:0,qolSum:0,ret:3,sum:{pay:0,side:0,inv:0,out:0,start:3000},own:null,everOwned:false,trail:[],lent:0,first:{}};
  for(var k in REG){G.price[k]=REG[k].p;G.jeonse[k]=REG[k].j}event()}
 function event(){var e=EV[G.i];bg=['home','market','street','square'][G.i%4];hud();var p=clear();
  p.appendChild(el('div','when',e.age+'세'));p.appendChild(el('h2',null,e.t));p.appendChild(el('p',null,e.p));
@@ -353,19 +353,30 @@ function plan(p){var box=el('div','plan');box.appendChild(el('h3',null,'살림')
  p.appendChild(btn(G.own?'갈아타기 알아보기':'집 알아보기',house));
  if(G.m>=12)p.appendChild(btn('올해 결산 →',year,'main'));else p.appendChild(btn((G.m+1)+'월 보내기 →',function(){month(false)},'main'))}
 function newRate(){var dep=pick([2,3,3,4]),stock=pick([-22,-8,4,9,12,18,26]);G.ret=G.inv==='safe'?dep:G.inv==='risk'?stock:Math.round((dep+stock)*5)/10}
-function year(){var S=G.sum,total=S.pay+S.side+S.inv-S.out;
- var notes=['1년(12개월) 월급 합계 '+won(S.pay),'부업 합계 '+won(S.side),'예금·주식에서 번 돈 '+won(S.inv)+' (올해 연 '+G.ret+'% 가정)','생활비·주거비·빚 상환 합계 '+won(S.out),'→ 1년 동안 '+(total<0?won(-total)+' 줄었습니다':won(total)+' 늘었습니다')+' (이달의 일로 오간 돈은 빼고 센 값)'];
+function signed(v){return (v<0?'− ':'+ ')+won(Math.abs(v))}
+function change(a,b){if(a===b)return won(b)+' (1년 전과 같음)';var r=Math.round((b-a)/a*1000)/10;return won(a)+' → '+won(b)+' ('+Math.abs(r)+'% '+(r>0?'오름':'내림')+')'}
+function year(){var S=G.sum,age=G.age,ret=G.ret,oldRate=G.rate,extra=[];
  var before=G.price[G.reg],mine0=G.own?G.price[G.own.k]:0,move={};['seoul','metro','local'].forEach(function(a){var c=pick([-8,-3,0,2,4,6,11]);move[a]=a==='local'?Math.round(c*0.6):c});
  for(var k in REG){var c=move[REG[k].area];G.price[k]=Math.round(G.price[k]*(1+c/100));G.jeonse[k]=Math.round(G.jeonse[k]*(1+c/200))}
- notes.push('목표 집값 '+won(before)+' → '+won(G.price[G.reg]));
- if(G.own)notes.push('내 집값 '+won(mine0)+' → '+won(G.price[G.own.k])+', 남은 빚 '+won(G.own.loan));
- G.rate=Math.max(3,Math.min(7,G.rate+pick([-0.5,-0.25,0,0,0.25,0.5,1])));notes.push('대출 금리(가정) 연 '+G.rate+'%');
+ G.rate=Math.max(3,Math.min(7,G.rate+pick([-0.5,-0.25,0,0,0.25,0.5,1])));
  if(G.carLeft>0)G.carLeft--;
- if(G.debtLeft>0){G.debtLeft--;if(!G.debtLeft)notes.push('투자 빚을 다 갚았습니다.')}
- if(G.lent&&Math.random()<0.25){G.cash+=G.lent;notes.push('형제가 '+won(G.lent)+'을 갚았습니다.');G.lent=0}
- G.i++;G.age++;G.m=0;G.sum={pay:0,side:0,inv:0,out:0};newRate();hud();
+ if(G.debtLeft>0){G.debtLeft--;if(!G.debtLeft)extra.push('투자 빚을 다 갚았습니다.')}
+ if(G.lent&&Math.random()<0.25){G.cash+=G.lent;extra.push('형제가 '+won(G.lent)+'을 갚았습니다.');G.lent=0}
+ var end=cashAll(),other=end-S.start-(S.pay+S.side+S.inv-S.out);
+ G.i++;G.age++;G.m=0;G.sum={pay:0,side:0,inv:0,out:0,start:end};newRate();hud();
  if(G.i>=EV.length)return finish();
- var p=clear();p.appendChild(el('h2',null,(G.age-1)+'세 한 해 결산'));notes.forEach(function(n){p.appendChild(el('p',null,n))});p.appendChild(btn('다음',event,'main'))}
+ var p=clear();p.appendChild(el('h2',null,age+'세, 1년 동안 내 돈'));
+ var rows=[['1년 전에 가진 돈',won(S.start)],['월급 12달 합계',signed(S.pay)]];
+ if(S.side)rows.push(['부업·공부·휴식 12달 합계',signed(S.side)]);
+ rows.push(['예금·주식에서 '+(S.inv<0?'잃은 돈':'번 돈')+' (연 '+ret+'% 가정)',signed(S.inv)],['생활비·주거비·빚 갚은 돈 12달 합계',signed(-S.out)]);
+ if(other)rows.push(['그 밖: 이달의 일, 병원비, 이사, 집 사고팔기 등',signed(other)]);
+ rows.push(['지금 가진 돈',won(end),true]);lines(p,rows);
+ p.appendChild(el('p',null,(end>=S.start?'1년 동안 '+won(end-S.start)+' 늘었습니다.':'1년 동안 '+won(S.start-end)+' 줄었습니다.')+' 가진 돈에는 돌려받을 보증금이 들어 있습니다.'));
+ p.appendChild(el('h3',null,'집값과 금리'));
+ p.appendChild(el('p',null,'목표 집값: '+change(before,G.price[G.reg])));
+ if(G.own)p.appendChild(el('p',null,'내 집값: '+change(mine0,G.price[G.own.k])+'. 남은 빚 '+won(G.own.loan)));
+ p.appendChild(el('p',null,'주택 대출 금리(가정): '+(oldRate===G.rate?'연 '+G.rate+'% 그대로':'연 '+oldRate+'% → '+G.rate+'%')+(G.own?'. 갚는 금액도 이 금리를 따릅니다.':'. 집을 살 때 빌릴 수 있는 돈과 갚을 돈이 여기에 달렸습니다.')));
+ extra.forEach(function(n){p.appendChild(el('p',null,n))});p.appendChild(btn((G.age)+'세 시작 →',event,'main'))}
 function lines(p,rows){var t=el('table');rows.forEach(function(r){var tr=el('tr',r[2]?'hi':null);tr.appendChild(el('td',null,r[0]));tr.appendChild(el('td',null,r[1]));t.appendChild(tr)});p.appendChild(t)}
 function breakdown(p,price,q,cash,first){var min=Math.min(q.ltv,q.dsr,q.cap);
  lines(p,[['집값',won(price)],['① 집값 기준 (LTV '+Math.round(q.ltvR*100)+'%)',won(q.ltv),q.ltv===min],['② 소득 기준 (DSR 40%)',won(q.dsr),q.dsr===min],['③ 가격 구간 한도',q.cap>=1e9?'해당 없음':won(q.cap),q.cap===min],
