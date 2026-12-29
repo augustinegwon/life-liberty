@@ -6,7 +6,7 @@ main{max-width:480px;margin:0 auto;padding:0 14px 48px}canvas{width:100%;aspect-
 #hud{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0;font-size:11px;color:#a49cae}#hud b{display:block;font-size:14px;color:#eee8da}.bar{width:100%;height:7px;background:#000}.bar i{display:block;height:100%;background:#7fc8a9}
 h1{color:#f0b450;margin:14px 0 4px}h2{margin:2px 0 8px;font-size:19px;color:#f0b450}h3{font-size:14px;margin:16px 0 4px}.when{color:#a49cae;font-size:12px;margin-top:10px}
 button{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:#2a2737;border:2px solid #000;padding:10px 12px;margin:8px 0;cursor:pointer}button:hover{border-color:#f0b450}button.main{border-color:#7fc8a9}button small{display:block;color:#a49cae}
-.seg{display:flex;gap:4px}.seg button{margin:2px 0;padding:6px;font-size:12px;text-align:center}.seg button.on{background:#f0b450;color:#1d1b26}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{flex:1 1 30%}summary{cursor:pointer;margin:10px 0;color:#a49cae;font-size:13px}.seg button{margin:2px 0;padding:6px;font-size:12px;text-align:center}.seg button.on{background:#f0b450;color:#1d1b26}
 .plan{border-top:1px solid #443f55;margin-top:18px}.card{background:#2a2737;border-left:3px solid #7fc8a9;padding:8px 12px;margin:10px 0}.dim{color:#a49cae;font-size:13px}
 .src{font-size:11px;color:#a49cae;margin:6px 0}.src a{color:#8fb8d8}table{width:100%;border-collapse:collapse;font-size:13px}td{border-bottom:1px solid #35314a;padding:4px 0}td:last-child{text-align:right;white-space:nowrap}tr.hi td{color:#f0b450}
 label{display:block;font-size:13px;margin:6px 0}input,select{width:100%;font:inherit;padding:6px;background:#2a2737;color:#eee8da;border:2px solid #000}
@@ -169,6 +169,109 @@ var EV=[
   a:[['임금은 일하는 사람과 주는 사람이 정할수록 일자리가 늘어난다','협상력이 약한 사람은 불리할 수 있습니다.',{},1],['나라가 바닥을 정해 올려야 한다','일자리나 근무시간이 줄 수 있습니다.',{},-1]]}
 ];
 
+// 월 단위 생활: 부업, 체력, 삶의 질, 이달의 일. 금액·효과는 모두 게임의 가정(알바 시급만 2027년 최저임금 10,700원).
+var SIDE={
+ none:{n:'안 함',pay:0,hp:0,q:0,d:'월급만 받습니다.'},
+ weekend:{n:'주말 알바',pay:34,hp:-4,q:-2,d:'월 32시간 × 10,700원 = 약 34만 원(세전). 혼자서는 버틸 만하지만, 다른 일이 겹치면 지칩니다.'},
+ night:{n:'저녁 알바',pay:60,hp:-12,q:-4,d:'월 56시간 × 10,700원 = 약 60만 원(세전). 몇 달 이어지면 몸이 버티지 못합니다.'},
+ online:{n:'온라인 부업',pay:0,hp:-5,q:-1,d:'처음엔 거의 못 법니다. 꾸준히 하면 늘 수도 있습니다(최대 월 80만 원 안팎, 가정).'},
+ study:{n:'자격증 공부',pay:-10,hp:-5,q:-1,d:'월 10만 원이 듭니다. 12달을 채우면 본업 급여가 8% 오릅니다(가정).'},
+ rest:{n:'운동·휴식',pay:-10,hp:10,q:4,d:'월 10만 원이 듭니다. 체력과 삶의 질이 회복됩니다.'}
+};
+// c 돈(만원), h 체력, q 삶의 질
+function C(t,a,b){return {t:t,a:[a,b]}}
+function A(t,e){return {t:t,e:e}}
+function O(label,say,e){return [label,say,e||{}]}
+var SEASON={
+ 2:C('설 연휴입니다. 부모님 용돈과 세뱃돈이 나갈 때입니다.',O('넉넉히 드린다','어머니가 오래 손을 잡았습니다.',{c:-50,q:6}),O('형편껏 드린다','괜찮다는 말이 진심인지 모르겠습니다.',{c:-15,q:-1})),
+ 5:C('가정의 달. 챙길 사람이 많습니다.',O('선물과 식사를 챙긴다','통장은 가벼워지고 마음은 따뜻해졌습니다.',{c:-40,q:5}),O('안부 전화로 대신한다','돈은 지켰습니다.',{q:-3})),
+ 8:C('여름휴가 철입니다. 친구가 여행을 가자고 합니다.',O('다녀온다','바다를 보고 왔습니다.',{c:-90,q:12,h:12}),O('집에서 쉰다','에어컨 앞에서 푹 잤습니다.',{c:-8,h:8,q:1})),
+ 9:C('추석입니다. 친척이 “아직 집 안 샀니?” 하고 묻습니다.',O('웃어넘긴다','송편이 맛있었습니다.',{c:-20,q:-2}),O('일이 있다며 안 간다','조용한 연휴였습니다.',{h:6,q:-4})),
+ 12:C('연말입니다. 송년 모임이 줄줄이 잡혔습니다.',O('다 나간다','사람을 얻고 잠을 잃었습니다.',{c:-45,q:8,h:-10}),O('한 곳만 간다','일찍 들어와 올해를 돌아봤습니다.',{c:-10,q:2}))
+};
+var DECK=[
+ A('노트북이 멈췄습니다. 수리비 25만 원.',{c:-25,q:-3}),
+ A('회사에서 뜻밖의 성과급 80만 원이 들어왔습니다.',{c:80,q:5}),
+ A('감기몸살로 이틀을 누워 있었습니다.',{c:-5,h:-12}),
+ A('옛 친구를 우연히 만나 밤늦게까지 웃었습니다.',{c:-6,q:7,h:-3}),
+ A('보일러가 고장 났습니다. 한동안 찬물로 씻었습니다.',{c:-10,h:-6,q:-4}),
+ A('안 쓰던 물건을 중고로 팔았습니다.',{c:18,q:2}),
+ A('팀 마감이 겹쳐 한 달 내내 야근했습니다.',{h:-14,q:-6}),
+ A('동네 산책길을 새로 찾았습니다. 저녁이 좋아졌습니다.',{h:5,q:5}),
+ A('주차 위반 통지서가 날아왔습니다.',{c:-8,q:-2}),
+ A('상사가 일을 인정해 줬습니다.',{q:7}),
+ A('휴대전화를 떨어뜨렸습니다. 액정 값 30만 원.',{c:-30,q:-3}),
+ A('냉장고를 비우며 한 달을 살았더니 식비가 남았습니다.',{c:15,h:-3}),
+ A('층간소음으로 잠을 설쳤습니다.',{h:-9,q:-5}),
+ A('회사 단체 건강검진. 운동하라는 말을 들었습니다.',{q:-1,h:3}),
+ C('친한 친구의 결혼식입니다.',O('축의금 20만 원을 내고 간다','오래 기억할 하루였습니다.',{c:-20,q:4}),O('봉투만 보낸다','사진으로 봤습니다.',{c:-10,q:-2})),
+ C('치과에서 지금 치료하면 40만 원, 미루면 더 커질 수 있다고 합니다.',O('지금 치료한다','씹는 것이 편해졌습니다.',{c:-40,h:4}),O('미룬다','가끔 욱신거립니다.',{h:-10,q:-4,later:['미뤄 둔 이가 결국 터졌습니다. 치료비 130만 원.',{c:-130,h:-10,q:-6}]})),
+ C('동료들이 점심 뒤 매일 커피를 삽니다.',O('같이 마신다','수다도 일의 일부입니다.',{c:-9,q:3}),O('텀블러를 챙긴다','조금 외로웠지만 남는 게 있었습니다.',{c:4,q:-2})),
+ C('주말에 회사가 특근을 부탁합니다. 수당 25만 원.',O('나간다','통장은 웃고 몸은 울었습니다.',{c:25,h:-10,q:-3}),O('거절한다','늦잠을 잤습니다.',{h:6,q:2})),
+ C('헬스장이 6개월 40만 원 행사를 합니다.',O('등록한다','처음 두 달은 열심히 갔습니다.',{c:-40,h:16,q:3}),O('집 앞을 걷는다','비 오는 날은 쉬었습니다.',{h:4})),
+ C('좋아하는 가수의 공연 표가 열렸습니다. 15만 원.',O('간다','목이 쉬도록 따라 불렀습니다.',{c:-15,q:12,h:-3}),O('영상으로 본다','댓글만 읽었습니다.',{q:-2})),
+ C('“확실한 종목”을 아는 선배가 100만 원만 넣어 보라고 합니다.',O('넣어 본다','',{gamble:[0.3,40,-60]}),O('사양한다','선배는 아쉬워했습니다.',{})),
+ C('월세 사는 친구가 며칠 재워 달라고 합니다.',O('재워 준다','밤마다 이야기가 길어졌습니다.',{c:-7,q:4,h:-4}),O('어렵다고 말한다','미안한 마음이 남았습니다.',{q:-3})),
+ C('출근길에 지갑을 주웠습니다. 현금이 들어 있습니다.',O('경찰서에 맡긴다','주인에게서 고맙다는 문자가 왔습니다.',{q:6}),O('모른 척 지나간다','하루 종일 신경이 쓰였습니다.',{q:-2})),
+ C('회사에 새 업무가 생겼습니다. 배우면 평가에 좋다고 합니다.',O('맡는다','힘들었지만 할 줄 아는 게 늘었습니다.',{h:-10,q:-2,raise:2}),O('기존 일만 한다','무난한 한 달이었습니다.',{h:2})),
+ C('부모님이 편찮으셔서 병원에 모시고 가야 합니다.',O('휴가를 내고 간다','다녀오길 잘했습니다.',{c:-30,h:-6,q:3}),O('돈만 보낸다','마음이 무거웠습니다.',{c:-40,q:-7})),
+ C('충동적으로 최신 전자기기가 갖고 싶어졌습니다. 120만 원.',O('산다','일주일은 정말 행복했습니다.',{c:-120,q:9}),O('참는다','장바구니를 비웠습니다.',{q:-3})),
+ C('동네 독서 모임에서 초대를 받았습니다.',O('나간다','생각이 다른 사람의 말을 오래 들었습니다.',{c:-5,q:7,h:-3}),O('집에서 쉰다','소파는 편했습니다.',{h:5})),
+ C('도시락을 싸면 점심값을 아낄 수 있습니다.',O('한 달 싸 본다','아침이 바빠졌습니다.',{c:14,h:-4}),O('사 먹는다','메뉴 고르는 재미는 지켰습니다.',{q:2})),
+ C('반려동물을 맡아 달라는 부탁이 들어왔습니다.',O('맡는다','집에 오면 누가 반깁니다.',{c:-12,q:10,h:-3}),O('거절한다','조용한 집입니다.',{}))
+];
+function clamp(v){return Math.max(0,Math.min(100,Math.round(v)))}
+function drawEvent(){var cm=G.m+1;if(G.later.length&&Math.random()<0.25){var l=G.later.shift();return A(l[0],l[1])}
+ if(SEASON[cm])return SEASON[cm];if(!G.deck.length){G.deck=DECK.slice().sort(function(){return Math.random()-0.5})}return G.deck.pop()}
+// 효과를 적용하고 화면에 적을 말을 돌려준다
+function apply(e){var out=[],c=e.c||0;
+ if(e.gamble){var g=e.gamble;if(Math.random()<g[0]){c=g[1];out.push('운 좋게 올랐습니다.')}else{c=g[2];out.push('반 토막보다 더 빠졌습니다.')}}
+ G.cash+=c;G.hp=clamp(G.hp+(e.h||0));G.qol=clamp(G.qol+(e.q||0));
+ if(e.raise){G.job={n:G.job.n,y:Math.round(G.job.y*(1+e.raise/100)),m:Math.round(G.job.m*(1+e.raise/100)),d:''};out.push('본업 급여 '+e.raise+'% 인상')}
+ if(e.later)G.later.push(e.later);
+ if(c)out.push('돈 '+(c>0?'+':'')+c+'만 원');if(e.h)out.push('체력 '+(e.h>0?'+':'')+e.h);if(e.q)out.push('삶의 질 '+(e.q>0?'+':'')+e.q);
+ return out.join(' · ')}
+function month(fast){var rows=[],notes=[],s=SIDE[G.side],takeh=takeHome(),sidePay=s.pay;
+ if(G.side==='online'){G.exp++;sidePay=Math.round(Math.min(80,G.exp*2.5)*(0.3+Math.random()*1.2))}
+ if(G.side==='study'){G.study++;if(G.study===12){G.job={n:G.job.n,y:Math.round(G.job.y*1.08),m:Math.round(G.job.m*1.08),d:''};notes.push('자격증을 땄습니다. 다음 달부터 본업 급여가 8% 오릅니다.')}}
+ var sick=G.hp<25&&Math.random()<0.3,burn=G.hp<=0;
+ if(burn){takeh=Math.round(takeh/2);sidePay=0;G.side='rest';G.hp=30;G.qol=clamp(G.qol-12);notes.push('번아웃이 왔습니다. 급여가 절반으로 줄었고, 부업은 ‘운동·휴식’으로 바뀌었습니다.')}
+ else if(sick){if(sidePay>0)sidePay=0;G.cash-=40;G.hp=clamp(G.hp+10);G.qol=clamp(G.qol-8);notes.push('몸이 버티지 못해 앓아누웠습니다. 병원비 40만 원, 이번 달 부업 수입 없음.')}
+ var live=Math.round(SPEND[G.spend][1]*(G.married?1.6:1)),home=HOME[G.home][1],debt=debtPay(),mort=mortgage(),inv=G.cash>0?Math.round(G.cash*G.ret/1200):0;
+ var net=takeh+sidePay+inv-live-home-debt-mort;G.cash+=net;G.months++;
+ G.sum.pay+=takeh;G.sum.side+=sidePay;G.sum.inv+=inv;G.sum.out+=live+home+debt+mort;
+ rows.push(['월급(실수령)','+'+takeh+'만']);if(sidePay)rows.push([s.n,(sidePay>0?'+':'−')+Math.abs(sidePay)+'만']);
+ if(inv)rows.push(['예금·주식 수익 (올해 연 '+G.ret+'% 가정)',(inv>0?'+':'−')+Math.abs(inv)+'만']);
+ rows.push(['생활비','−'+live+'만'],[G.own?'내 집 관리비 등':HOME[G.home][0],'−'+home+'만']);
+ if(debt)rows.push(['할부·신용대출','−'+debt+'만']);if(mort)rows.push(['집 대출 상환','−'+mort+'만']);
+ rows.push(['이번 달 남은 돈 (위의 일로 오간 돈 제외)',(net<0?'−':'+')+Math.abs(net)+'만',true]);
+ if(G.own){var o=G.own;o.loan=Math.max(0,Math.round(o.loan*(1+G.rate/1200)-mort));o.left=Math.max(12,o.left-1)}
+ G.hp=clamp(G.hp+8+s.hp+(G.home==='parents'?-3:0)+(G.spend==='low'?-2:0));
+ G.qol=clamp(G.qol+(55-G.qol)*0.1+{low:-3,mid:0,high:4}[G.spend]+{parents:-1,rent:1,jeonse:1,own:2}[G.home]+s.q+(G.hp<40?-3:0)+(G.married?1:0));
+ if(G.qol<25&&Math.random()<0.3){G.cash-=30;G.qol=clamp(G.qol+8);notes.push('지친 마음에 30만 원을 질렀습니다.')}
+ if(G.cash<0){if(G.own){if(G.spend!=='low'){G.spend='low';notes.push('잔고가 마이너스입니다. 씀씀이를 줄였습니다.')}else if(G.cash<-Math.max(200,mort*3)){var sold=sellNow();if(G.cash<0)G.cash=0;notes.push('밀린 돈을 감당하지 못해 집을 팔았습니다. 팔고 남은 돈 '+won(sold.net)+'.')}}
+  else{G.cash=0;G.spend='low';G.qol=clamp(G.qol-5);notes.push('돈이 바닥나 씀씀이를 줄였습니다.')}}
+ G.hpSum+=G.hp;G.qolSum+=G.qol;
+ var ev=drawEvent(),cm=G.m+1;G.m++;
+ // 빨리 보내기: 고를 일도 특별한 일도 없으면 다음 달로
+ if(fast&&ev.e&&!notes.length&&G.m<12){apply(ev.e);G.skip.push(cm+'월 · '+ev.t);return month(true)}
+ bg=['home','market','street','square'][cm%4];hud();var p=clear();
+ p.appendChild(el('div','when',G.age+'세 '+cm+'월'));
+ if(G.skip.length){G.skip.forEach(function(x){p.appendChild(el('p','dim',x))});G.skip=[]}
+ notes.forEach(function(n){p.appendChild(el('div','card',n))});
+ p.appendChild(el('h2',null,ev.t));
+ var after=el('div');
+ function rest(){lines(after,rows);monthControls(after)}
+ if(ev.e){p.appendChild(el('p','dim',apply(ev.e)));p.appendChild(after);rest()}
+ else{var box=el('div');ev.a.forEach(function(o){box.appendChild(btn(o[0],function(){box.innerHTML='';box.appendChild(el('p',null,o[0]+' — '+o[1]));box.appendChild(el('p','dim',apply(o[2])));hud();rest()}))});p.appendChild(box);p.appendChild(after)}
+ hud()}
+function sideSeg(p){seg(p,'남는 시간에 (다음 달부터)',(function(){var o={};for(var k in SIDE)o[k]=SIDE[k].n;return o})(),G.side,function(k){G.side=k;var d=p.querySelector('.sided');if(d)d.textContent=SIDE[k].d});p.appendChild(el('p','dim sided',SIDE[G.side].d))}
+function monthControls(p){sideSeg(p);
+ var d=el('details');d.appendChild(el('summary',null,'살림 바꾸기 (씀씀이·사는 곳·돈 굴리기)'));money(d);p.appendChild(d);
+ p.appendChild(btn(G.own?'갈아타기 알아보기':'집 알아보기',house));
+ if(G.m>=12){p.appendChild(btn('올해 결산 →',year,'main'))}
+ else{p.appendChild(btn((G.m+1)+'월 보내기 →',function(){month(false)},'main'));p.appendChild(btn('고를 일이 생길 때까지 빨리 보내기 ⏩',function(){month(true)}))}}
+
 var G,tick=0,bg='home';
 var $=function(i){return document.getElementById(i)};
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -183,7 +286,7 @@ function debtPay(){return (G.carLeft>0?55:0)+(G.debtLeft>0?57:0)}
 function cashAll(){return G.cash+G.deposit}
 function hud(){var h=$('hud');h.innerHTML='';if(!G){return}
  var price=G.price[G.reg],o=G.own,t=deal(G.reg);
- [['나이',G.age+'세'],[o?'현금':'모은 돈(보증금 포함)',won(cashAll())]].concat(o?[['내 집값 − 빚',won(G.price[o.k]-o.loan)]]:[],[['목표 집값',won(price)]]).forEach(function(x){var d=el('div');d.appendChild(el('span',null,x[0]));d.appendChild(el('b',null,x[1]));h.appendChild(d)});
+ [['나이',G.age+'세'],[o?'현금':'모은 돈(보증금 포함)',won(cashAll())]].concat(o?[['내 집값 − 빚',won(G.price[o.k]-o.loan)]]:[],[['목표 집값',won(price)]],[['체력',G.hp+' / 100'],['삶의 질',G.qol+' / 100']]).forEach(function(x){var d=el('div');d.appendChild(el('span',null,x[0]));d.appendChild(el('b',null,x[1]));h.appendChild(d)});
  var q=t.q,bar=el('div','bar');var f=el('i');f.style.width=Math.max(2,Math.min(100,t.have/q.need*100))+'%';bar.appendChild(f);h.appendChild(bar);
  h.appendChild(el('small',null,(o?'지금 집을 팔아 보태면 '+won(t.have)+'. ':'')+'목표 집은 내 돈 '+won(q.need)+'이 필요합니다 (지금 조건 기준)'))}
 setInterval(function(){tick++;var g={birth:1997,age:G?G.age:30,sex:'m',country:'KR',flags:{},w:G&&G.own?70:40};drawScene($('cv'),bg,g,tick,(tick/8|0)%12+1)},220);
@@ -197,7 +300,7 @@ function setup(){var p=clear(),job=null;p.appendChild(el('h2',null,'무슨 일�
  JOBS.forEach(function(j){var b=btn(j.n+' · 연 '+won(j.y),function(){job=j;regions()});b.appendChild(el('small',null,j.d));p.appendChild(b)});p.appendChild(src('wage'));
  function regions(){var p=clear();p.appendChild(el('h2',null,'어디에 집을 갖고 싶나요?'));
   GOALS.forEach(function(k){p.appendChild(btn(REG[k].n+' · '+won(REG[k].p),function(){start(job,k)}))});p.appendChild(el('p','dim','비싸도 괜찮습니다. 살면서 싼 집부터 사서 옮겨 갈 수 있습니다.'));p.appendChild(src('price'))}}
-function start(job,reg){G={job:job,reg:reg,age:30,cash:3000,deposit:0,home:'parents',spend:'mid',inv:'safe',rate:4.5,price:{},jeonse:{},i:0,v:[],log:[],carLeft:0,debtLeft:0,debt:0,married:false,bought:null,own:null,everOwned:false,trail:[],lent:0,first:{}};
+function start(job,reg){G={job:job,reg:reg,age:30,cash:3000,deposit:0,home:'parents',spend:'mid',inv:'safe',rate:4.5,price:{},jeonse:{},i:0,v:[],log:[],carLeft:0,debtLeft:0,debt:0,married:false,bought:null,hp:80,qol:60,side:'none',m:0,months:0,exp:0,study:0,deck:[],later:[],skip:[],hpSum:0,qolSum:0,ret:3,sum:{pay:0,side:0,inv:0,out:0},own:null,everOwned:false,trail:[],lent:0,first:{}};
  for(var k in REG){G.price[k]=REG[k].p;G.jeonse[k]=REG[k].j}event()}
 function event(){var e=EV[G.i];bg=['home','market','street','square'][G.i%4];hud();var p=clear();
  p.appendChild(el('div','when',e.age+'세'));p.appendChild(el('h2',null,e.t));p.appendChild(el('p',null,e.p));
@@ -221,16 +324,16 @@ function result(e,o){var f=o[2],txt=o[1];
  plan(p)}
 function seg(p,label,opts,cur,set){p.appendChild(el('div','when',label));var row=el('div','seg');
  Object.keys(opts).forEach(function(k){var b=btn(Array.isArray(opts[k])?opts[k][0]:opts[k],function(){if(set(k)===false){b.textContent='보증금 부족';return}Array.prototype.forEach.call(row.children,function(c){c.className=''});b.className='on';preview();hud()});b.className=cur===k?'on':'';row.appendChild(b)});p.appendChild(row)}
-function mortgage(){return G.own?Math.round(pay(G.own.loan,G.rate,G.own.years)):0}
+function mortgage(){return G.own?Math.round(pay(G.own.loan,G.rate,G.own.left/12)):0}
 function saving(){return (takeHome()-SPEND[G.spend][1]*(G.married?1.6:1)-HOME[G.home][1]-debtPay()-mortgage())*12}
 // 지금 집을 판다면 손에 남는 돈
-function sale(){var o=G.own,v=G.price[o.k],held=G.age-o.age,f=fee(v),t=cgt(v,o.buy,o.tax+o.fee+f,held),back=o.cut&&held<3?o.cut:0;
- return {value:v,held:held,loan:o.loan,fee:f,tax:t,back:back,net:v-o.loan-f-t-back}}
+function sale(){var o=G.own,v=G.price[o.k],mon=G.months-o.t,held=mon/12,f=fee(v),t=cgt(v,o.buy,o.tax+o.fee+f,held),back=o.cut&&held<3?o.cut:0;
+ return {value:v,held:held,mon:mon,loan:o.loan,fee:f,tax:t,back:back,net:v-o.loan-f-t-back}}
 // k 집을 사려면: 가진 집은 팔고 산다
 function deal(k){var s=G.own?sale():null,have=cashAll()+(s?s.net:0),first=!G.everOwned,q=quote(G.price[k],k,income(),have,debtPay(),G.rate,first);
  return {k:k,sale:s,have:have,first:first,q:q,ok:have>=q.need}}
 function buy(t){var k=t.k,price=G.price[k],q=t.q,cut=t.first&&price<=120000?acqTax(price,false)-q.tax:0;
- G.own={k:k,buy:price,age:G.age,loan:q.loan,years:30,tax:q.tax,fee:q.fee,cut:cut};G.everOwned=true;G.home='own';G.deposit=0;G.cash=t.have-q.need;
+ G.own={k:k,buy:price,t:G.months,loan:q.loan,left:360,tax:q.tax,fee:q.fee,cut:cut};G.everOwned=true;G.home='own';G.deposit=0;G.cash=t.have-q.need;
  G.trail.push(G.age+'세 '+REG[k].n+' '+won(price)+(t.sale?' (갈아타기)':''));G.log.push(G.age+'세 집을 삼 — '+REG[k].n);hud();
  if(k===G.reg){G.bought={age:G.age,price:price,q:q,left:G.cash,rest:takeHome()-q.month-debtPay()};return finish()}
  var p=clear();p.appendChild(el('div','when',G.age+'세'));p.appendChild(el('h2',null,t.sale?'집을 갈아탔습니다':'첫 집이 생겼습니다'));
@@ -238,20 +341,20 @@ function buy(t){var k=t.k,price=G.price[k],q=t.q,cut=t.first&&price<=120000?acqT
  p.appendChild(el('div','card','산 값보다 올라도 2년 안에 팔면 차익의 60~70%가 세금입니다. 2년을 살면 12억 원까지는 비과세입니다. 감면받은 취득세는 3년 안에 팔면 돌려내야 합니다.'));
  p.appendChild(src('cgt'));plan(p)}
 function sellNow(){var s=sale();G.cash+=s.net;G.own=null;G.home='rent';var dep=Math.min(1000,Math.max(0,G.cash));G.deposit=dep;G.cash-=dep;hud();return s}
-function preview(){var s=$('pv');if(s)s.textContent='이대로면 올해 '+won(saving())+(saving()<0?' 줄어듭니다':' 모읍니다')+'. 올해 살림: '+SPEND[G.spend][0]+' · '+HOME[G.home][0]+' · '+INV[G.inv]}
-function plan(p){var box=el('div','plan');box.appendChild(el('h3',null,'살림 (바꾸고 싶을 때만)'));
- seg(box,'씀씀이',SPEND,G.spend,function(k){G.spend=k});
+function preview(){var s=$('pv');if(s){var v=Math.round(saving()/12);s.textContent='지금대로면 부업을 빼고 한 달에 '+won(v)+(v<0?' 모자랍니다':' 남습니다')+'. 씀씀이: '+SPEND[G.spend][0]+' · 사는 곳: '+HOME[G.home][0]+' · 돈: '+INV[G.inv]}}
+function money(box){
+ seg(box,'씀씀이 (월 생활비)',(function(){var o={};for(var k in SPEND)o[k]=SPEND[k][0]+' '+Math.round(SPEND[k][1]*(G.married?1.6:1))+'만';return o})(),G.spend,function(k){G.spend=k});
  if(G.own)box.appendChild(el('p','dim','내 집에 삽니다: '+REG[G.own.k].n+' · 지금 값 '+won(G.price[G.own.k])+', 남은 빚 '+won(G.own.loan)+', 월 상환 '+won(mortgage())));
- else{var homes={parents:HOME.parents,rent:HOME.rent,jeonse:HOME.jeonse};seg(box,'사는 곳 (전세 보증금 '+won(G.jeonse[G.reg])+', 전세대출 없다고 가정)',homes,G.home,setHome)}
- seg(box,'모은 돈 굴리기 (수익률은 가정)',INV,G.inv,function(k){G.inv=k});
+ else{var homes={parents:'부모님 집 월 20만',rent:'월세 월 65만',jeonse:'전세 월 10만'};seg(box,'사는 곳 (전세 보증금 '+won(G.jeonse[G.reg])+', 전세대출 없다고 가정)',homes,G.home,setHome)}
+ seg(box,'모은 돈 굴리기 (수익률은 가정, 내년부터 적용)',INV,G.inv,function(k){G.inv=k})}
+function plan(p){var box=el('div','plan');box.appendChild(el('h3',null,'살림'));money(box);
  var pv=el('p','dim');pv.id='pv';box.appendChild(pv);p.appendChild(box);preview();
- p.appendChild(btn(G.own?'갈아타기 알아보기':'집 알아보기',house));p.appendChild(btn('1년 보내기 →',year,'main'))}
-function year(){var dep=pick([2,3,3,4]),stock=pick([-22,-8,4,9,12,18,26]),s=G.inv==='safe'?dep:G.inv==='risk'?stock:(dep+stock)/2;
- var gain=Math.round(G.cash*s/100),save=Math.round(saving());G.cash+=gain+save;
- var notes=['저축 '+won(save)+', 굴린 결과 '+won(gain)+' ('+(Math.round(s*10)/10)+'%)'];
- var forced=G.cash<0&&G.own&&G.spend==='low';
- if(G.cash<0&&!forced){notes.push('돈이 바닥나 씀씀이를 줄였습니다.');G.cash=0;G.spend='low'}
- if(G.own){var o=G.own,m=mortgage(),bal=o.loan;for(var n=0;n<12;n++)bal=Math.max(0,bal*(1+G.rate/1200)-m);o.loan=Math.round(bal);o.years=Math.max(1,o.years-1)}
+ if(G.m===0)sideSeg(p);
+ p.appendChild(btn(G.own?'갈아타기 알아보기':'집 알아보기',house));
+ if(G.m>=12)p.appendChild(btn('올해 결산 →',year,'main'));else p.appendChild(btn((G.m+1)+'월 보내기 →',function(){month(false)},'main'))}
+function newRate(){var dep=pick([2,3,3,4]),stock=pick([-22,-8,4,9,12,18,26]);G.ret=G.inv==='safe'?dep:G.inv==='risk'?stock:Math.round((dep+stock)*5)/10}
+function year(){var S=G.sum,total=S.pay+S.side+S.inv-S.out;
+ var notes=['1년(12개월) 월급 합계 '+won(S.pay),'부업 합계 '+won(S.side),'예금·주식에서 번 돈 '+won(S.inv)+' (올해 연 '+G.ret+'% 가정)','생활비·주거비·빚 상환 합계 '+won(S.out),'→ 1년 동안 '+(total<0?won(-total)+' 줄었습니다':won(total)+' 늘었습니다')+' (이달의 일로 오간 돈은 빼고 센 값)'];
  var before=G.price[G.reg],mine0=G.own?G.price[G.own.k]:0,move={};['seoul','metro','local'].forEach(function(a){var c=pick([-8,-3,0,2,4,6,11]);move[a]=a==='local'?Math.round(c*0.6):c});
  for(var k in REG){var c=move[REG[k].area];G.price[k]=Math.round(G.price[k]*(1+c/100));G.jeonse[k]=Math.round(G.jeonse[k]*(1+c/200))}
  notes.push('목표 집값 '+won(before)+' → '+won(G.price[G.reg]));
@@ -260,11 +363,9 @@ function year(){var dep=pick([2,3,3,4]),stock=pick([-22,-8,4,9,12,18,26]),s=G.in
  if(G.carLeft>0)G.carLeft--;
  if(G.debtLeft>0){G.debtLeft--;if(!G.debtLeft)notes.push('투자 빚을 다 갚았습니다.')}
  if(G.lent&&Math.random()<0.25){G.cash+=G.lent;notes.push('형제가 '+won(G.lent)+'을 갚았습니다.');G.lent=0}
- G.i++;G.age++;
- if(forced){var sold=sellNow();if(G.cash<0){G.cash=0}notes.push('아껴 써도 상환을 감당하지 못해 집을 팔았습니다. 팔고 남은 돈 '+won(sold.net)+'.')}
- hud();
+ G.i++;G.age++;G.m=0;G.sum={pay:0,side:0,inv:0,out:0};newRate();hud();
  if(G.i>=EV.length)return finish();
- var p=clear();p.appendChild(el('h2',null,'한 해가 지났습니다'));notes.forEach(function(n){p.appendChild(el('p',null,n))});p.appendChild(btn('다음',event,'main'))}
+ var p=clear();p.appendChild(el('h2',null,(G.age-1)+'세 한 해 결산'));notes.forEach(function(n){p.appendChild(el('p',null,n))});p.appendChild(btn('다음',event,'main'))}
 function lines(p,rows){var t=el('table');rows.forEach(function(r){var tr=el('tr',r[2]?'hi':null);tr.appendChild(el('td',null,r[0]));tr.appendChild(el('td',null,r[1]));t.appendChild(tr)});p.appendChild(t)}
 function breakdown(p,price,q,cash,first){var min=Math.min(q.ltv,q.dsr,q.cap);
  lines(p,[['집값',won(price)],['① 집값 기준 (LTV '+Math.round(q.ltvR*100)+'%)',won(q.ltv),q.ltv===min],['② 소득 기준 (DSR 40%)',won(q.dsr),q.dsr===min],['③ 가격 구간 한도',q.cap>=1e9?'해당 없음':won(q.cap),q.cap===min],
@@ -274,7 +375,7 @@ function breakdown(p,price,q,cash,first){var min=Math.min(q.ltv,q.dsr,q.cap);
 function house(){var keep=Array.prototype.slice.call($('p').childNodes);
  function back(){var p=clear();keep.forEach(function(n){p.appendChild(n)});preview();hud()}
  function list(){var p=clear();p.appendChild(el('h2',null,G.own?'어느 집으로 옮길까요?':'어느 집을 알아볼까요?'));
-  if(G.own){var s=sale();p.appendChild(el('p',null,'지금 집을 팔면 (보유 '+s.held+'년)'));lines(p,[['파는 값',won(s.value)],['남은 빚 갚기','− '+won(s.loan)],['중개보수','− '+won(s.fee)],['양도소득세','− '+won(s.tax)]].concat(s.back?[['감면받은 취득세 반환','− '+won(s.back)]]:[],[['손에 남는 돈',won(s.net),true]]));
+  if(G.own){var s=sale();p.appendChild(el('p',null,'지금 집을 팔면 (보유 '+Math.floor(s.mon/12)+'년 '+s.mon%12+'개월)'));lines(p,[['파는 값',won(s.value)],['남은 빚 갚기','− '+won(s.loan)],['중개보수','− '+won(s.fee)],['양도소득세','− '+won(s.tax)]].concat(s.back?[['감면받은 취득세 반환','− '+won(s.back)]]:[],[['손에 남는 돈',won(s.net),true]]));
    if(s.value>120000)p.appendChild(el('p','dim','12억 원 초과분의 양도세는 이 계산에서 뺐습니다.'));p.appendChild(src('cgt'))}
   LADDER[G.reg].forEach(function(k){if(G.own&&G.own.k===k)return;var t=deal(k),x=btn(REG[k].n+' · '+won(G.price[k])+(k===G.reg?' ★목표':''),function(){detail(t)});x.appendChild(el('small',null,t.ok?'지금 살 수 있습니다':won(t.q.need-t.have)+' 모자람'));p.appendChild(x)});
   p.appendChild(src('quint'));p.appendChild(btn('돌아가기',back))}
@@ -292,6 +393,7 @@ function finish(){bg='home';hud();var p=clear(),b=G.bought;
  else if(G.own){var s=sale();p.appendChild(el('p',null,REG[G.own.k].n+'에 삽니다. 집값 '+won(s.value)+', 남은 빚 '+won(s.loan)+', 현금 '+won(cashAll())+'. 팔면 현금까지 '+won(cashAll()+s.net)+'입니다.'))}
  else p.appendChild(el('p',null,'모은 돈 '+won(cashAll())+'. 집이 없는 것은 실패가 아닙니다. 다만 목표를 바꿀지, 시간을 더 쓸지, 벌이를 바꿀지는 정해야 합니다.'));
  if(G.trail.length){p.appendChild(el('h3',null,'내가 거친 집'));G.trail.forEach(function(x){p.appendChild(el('p','dim',x))})}
+ if(G.months){p.appendChild(el('h3',null,'그동안의 나'));p.appendChild(el('p',null,G.months+'개월 평균 체력 '+Math.round(G.hpSum/G.months)+', 삶의 질 '+Math.round(G.qolSum/G.months)+' (100점 만점).'));if(G.qolSum/G.months<40)p.appendChild(el('div','card','집을 향해 가는 동안 삶은 많이 말랐습니다. 그 값을 치를 만했는지는 당신만 정할 수 있습니다.'))}
  p.appendChild(el('h3',null,'당신이 고른 생각'));
  if(G.v.length){var free=G.v.filter(function(x){return x[2]>0}).length;
   p.appendChild(el('p',null,G.v.length+'번 중 '+free+'번, 개인의 선택과 책임·가격에 맡기는 쪽을 골랐습니다. '+(free/G.v.length>=0.7?'자유주의에 가까운 편입니다.':free/G.v.length<=0.3?'나라의 개입을 믿는 편입니다.':'사안마다 다르게 판단합니다.')));
